@@ -9,9 +9,88 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Progress } from '@/components/ui/progress';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { Mic, MicOff, SkipForward, Square, AlertTriangle, Video, VideoOff, Loader2 } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
+import { getAnswerStructure } from '@/ai/flows/get-answer-structure';
+import type { GetAnswerStructureOutput } from '@/ai/flows/get-answer-structure';
+import { Mic, MicOff, SkipForward, Square, AlertTriangle, Video, VideoOff, Loader2, Lightbulb, Check, ListOrdered } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Skeleton } from '@/components/ui/skeleton';
+
+const AnswerStructureHint = ({ question, jobRole, experienceLevel }: { question: string, jobRole: string, experienceLevel: string }) => {
+    const [structure, setStructure] = useState<GetAnswerStructureOutput | null>(null);
+    const [isLoading, setIsLoading] = useState(false);
+    const [isOpen, setIsOpen] = useState(false);
+    
+    const handleFetchStructure = async () => {
+        if (structure) {
+            setIsOpen(true);
+            return;
+        }
+
+        setIsLoading(true);
+        setIsOpen(true);
+        try {
+            const result = await getAnswerStructure({ question, jobRole, experienceLevel });
+            setStructure(result);
+        } catch (error) {
+            console.error("Failed to get answer structure:", error);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>
+                <Button variant="outline" size="sm" onClick={handleFetchStructure} disabled={isLoading}>
+                    <Lightbulb className="mr-2 h-4 w-4" />
+                    Get a Hint
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[425px]">
+                <DialogHeader>
+                    <DialogTitle>AI Answer Structuring</DialogTitle>
+                    <DialogDescription>
+                        Here's a suggested way to structure your answer.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="py-4">
+                    {isLoading ? (
+                        <div className="space-y-4">
+                            <Skeleton className="h-6 w-1/2" />
+                            <Skeleton className="h-4 w-full" />
+                            <Skeleton className="h-4 w-full" />
+                            <Skeleton className="h-4 w-2/3" />
+                        </div>
+                    ) : structure ? (
+                        <div className="space-y-4">
+                            <div>
+                                <h4 className="font-semibold text-lg flex items-center gap-2">
+                                    <ListOrdered className='h-5 w-5 text-primary'/>
+                                    {structure.suggestedMethod}
+                                </h4>
+                                <ul className="mt-2 list-disc list-inside space-y-2 text-sm text-muted-foreground">
+                                    {structure.steps.map((step, index) => <li key={index}>{step}</li>)}
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 className="font-semibold text-lg flex items-center gap-2">
+                                    <Check className='h-5 w-5 text-green-500'/>
+                                    Example Start
+                                </h4>
+                                <p className="mt-2 text-sm italic text-muted-foreground">"{structure.example}"</p>
+                            </div>
+                        </div>
+                    ) : (
+                        <p>Could not load a hint.</p>
+                    )}
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+};
+
 
 export default function ActiveInterviewPage() {
   const router = useRouter();
@@ -173,9 +252,14 @@ export default function ActiveInterviewPage() {
     <div className="flex flex-col h-full max-w-4xl mx-auto space-y-4">
       <div className="grid md:grid-cols-2 gap-4">
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <h2 className="text-lg font-semibold">Question {questionIndex + 1} of {totalQuestions}</h2>
-            <Progress value={((questionIndex + 1) / totalQuestions) * 100} className="w-1/2" />
+          <CardHeader className="flex flex-row items-start justify-between">
+            <div className='flex-1'>
+                <h2 className="text-lg font-semibold">Question {questionIndex + 1} of {totalQuestions}</h2>
+                 <Progress value={((questionIndex + 1) / totalQuestions) * 100} className="w-full mt-2" />
+            </div>
+            <div className="ml-4">
+               <AnswerStructureHint question={currentQuestion?.question || ''} jobRole={currentSession.jobRole} experienceLevel={currentSession.experienceLevel} />
+            </div>
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-bold text-center py-6">{currentQuestion?.question}</p>
