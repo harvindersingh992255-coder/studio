@@ -1,13 +1,12 @@
 import {
   BarChart3,
   BookOpen,
-  Bot,
   BrainCircuit,
-  ClipboardCheck,
   HelpCircle,
   History,
   Home,
   LogOut,
+  Newspaper,
   Settings,
   User,
   Zap,
@@ -17,12 +16,12 @@ export const primaryNavLinks = [
   { href: '/dashboard', label: 'Home', icon: Home },
   { href: '/practice', label: 'Practice', icon: BrainCircuit },
   { href: '/progress', label: 'Progress', icon: BarChart3 },
-  { href: '/resources', label: 'Resources', icon: BookOpen },
 ];
 
 export const secondaryNavLinks = [
-  { href: '/history', label: 'Interview History', icon: History },
-  { href: '/questions', label: 'Question Bank', icon: Bot },
+  { href: '/history', label: 'History', icon: History },
+  { href: '/questions', label: 'Questions', icon: Newspaper },
+  { href: '/resources', label: 'Resources', icon: BookOpen },
 ];
 
 export const utilityNavLinks = [

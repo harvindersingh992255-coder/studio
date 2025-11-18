@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Bot, Upload } from "lucide-react"
+import { BrainCircuit, Upload } from "lucide-react"
 
 export default function SetupPage() {
   return (
@@ -26,7 +26,7 @@ export default function SetupPage() {
       <Card className="mx-auto max-w-xl w-full">
         <CardHeader>
           <CardTitle className="text-2xl flex items-center gap-2">
-            <Bot />
+            <BrainCircuit />
             Complete Your Profile
           </CardTitle>
           <CardDescription>

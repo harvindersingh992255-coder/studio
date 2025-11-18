@@ -3,7 +3,7 @@ import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGri
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useAppContext } from '@/lib/context/AppContext';
-import { ArrowRight, Trophy, Clock, BarChart3, Bot } from 'lucide-react';
+import { ArrowRight, Trophy, Clock, BarChart3, BrainCircuit } from 'lucide-react';
 import Link from 'next/link';
 import { sampleHistory } from '@/lib/data';
 
@@ -36,7 +36,7 @@ export default function DashboardPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Sessions Completed</CardTitle>
-            <Bot className="h-4 w-4 text-muted-foreground" />
+            <BrainCircuit className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">12</div>

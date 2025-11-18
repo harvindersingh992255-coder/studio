@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Bot } from "lucide-react"
+import { BrainCircuit } from "lucide-react"
 
 export default function LoginPage() {
   return (
@@ -17,7 +17,7 @@ export default function LoginPage() {
       <Card className="mx-auto max-w-sm">
         <CardHeader>
           <CardTitle className="text-2xl flex items-center gap-2">
-            <Bot />
+            <BrainCircuit />
             Login to SkillUp
           </CardTitle>
           <CardDescription>

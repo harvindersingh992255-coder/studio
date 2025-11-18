@@ -7,7 +7,7 @@ import { primaryNavLinks, secondaryNavLinks, utilityNavLinks } from '@/lib/nav-l
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
-import { Menu, Bot } from 'lucide-react';
+import { Menu, BrainCircuit } from 'lucide-react';
 import { useAppContext } from '@/lib/context/AppContext';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -16,7 +16,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const isMobile = useIsMobile();
 
   return (
-    <div className="min-h-screen w-full bg-secondary/50">
+    <div className="min-h-screen w-full bg-background">
       {isMobile ? <MobileLayout>{children}</MobileLayout> : <DesktopLayout>{children}</DesktopLayout>}
     </div>
   );
@@ -25,7 +25,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 function DesktopLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen">
-      <aside className="w-64 flex-shrink-0 border-r bg-background flex flex-col p-4">
+      <aside className="w-64 flex-shrink-0 border-r bg-card flex flex-col p-4">
         <SidebarNav />
       </aside>
       <div className="flex-1">
@@ -38,9 +38,9 @@ function DesktopLayout({ children }: { children: React.ReactNode }) {
 function MobileLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-col min-h-screen">
-       <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b bg-background px-4">
+       <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b bg-card px-4">
         <Link href="/dashboard" className="flex items-center gap-2 font-bold text-lg text-primary">
-          <Bot />
+          <BrainCircuit />
           <span>SkillUp</span>
         </Link>
         <Sheet>
@@ -50,7 +50,7 @@ function MobileLayout({ children }: { children: React.ReactNode }) {
               <span className="sr-only">Open Menu</span>
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="w-64 p-4">
+          <SheetContent side="left" className="w-64 p-4 bg-card">
             <SidebarNav />
           </SheetContent>
         </Sheet>
@@ -69,7 +69,7 @@ function SidebarNav() {
     <>
       <div className="flex-grow">
         <Link href="/dashboard" className="flex items-center gap-2 font-bold text-xl text-primary mb-6">
-          <Bot className="w-7 h-7" />
+          <BrainCircuit className="w-7 h-7" />
           <span>SkillUp</span>
         </Link>
         <nav className="flex flex-col gap-1">
@@ -135,7 +135,7 @@ function SidebarNav() {
 function BottomNav() {
   const pathname = usePathname();
   return (
-    <nav className="fixed bottom-0 left-0 right-0 border-t bg-background flex justify-around z-10">
+    <nav className="fixed bottom-0 left-0 right-0 border-t bg-card flex justify-around z-10">
       {[...primaryNavLinks, ...secondaryNavLinks].slice(0,5).map((link) => (
         <Link
           key={link.href}
