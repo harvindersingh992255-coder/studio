@@ -16,17 +16,27 @@ import {z} from 'genkit';
 
 const FeedbackInputSchema = z.object({
   question: z.string().describe('The interview question asked.'),
-  response: z.string().describe('The user\'s response to the question.'),
+  response: z.string().describe("The user's response to the question."),
   jobDescription: z.string().describe('The description of the job being interviewed for.'),
+  expressionAnalysis: z.object({
+      expression: z.string(),
+      sentiment: z.string(),
+      confidence: z.number(),
+  }).describe('An analysis of the user\'s facial expression during the response.')
 });
 
 export type FeedbackInput = z.infer<typeof FeedbackInputSchema>;
 
 const FeedbackOutputSchema = z.object({
-  score: z.number().describe('A numerical score (0-100) representing the quality of the response.'),
+  overallScore: z.number().describe('A numerical score (0-100) representing the overall quality of the response.'),
+  communicationScore: z.number().describe('A score (0-100) for clarity, structure, and conciseness.'),
+  confidenceScore: z.number().describe('A score (0-100) based on the tone and conviction of the response.'),
+  fluencyScore: z.number().describe('A score (0-100) for the smoothness and flow of speech, noting filler words or long pauses.'),
+  bodyLanguageScore: z.number().describe('A score (0-100) based on the provided facial expression analysis. A positive expression should score higher.'),
+  keywordAccuracyScore: z.number().describe('A score (0-100) based on how well the response uses relevant keywords from the job description.'),
   strengths: z.array(z.string()).describe('Specific strengths of the response.'),
   weaknesses: z.array(z.string()).describe('Specific areas for improvement in the response.'),
-  recommendations: z.array(z.string()).describe('Specific recommendations for improving future responses.'),
+  recommendations: z.array(z.string()).describe('A concise, improved version of the user\'s response, written as if the candidate were speaking.'),
 });
 
 export type FeedbackOutput = z.infer<typeof FeedbackOutputSchema>;
@@ -39,13 +49,23 @@ const feedbackPrompt = ai.definePrompt({
   name: 'feedbackPrompt',
   input: {schema: FeedbackInputSchema},
   output: {schema: FeedbackOutputSchema},
-  prompt: `You are an AI-powered interview coach providing feedback on a candidate\'s response to an interview question.
+  prompt: `You are an AI-powered interview coach providing feedback on a candidate's response to an interview question.
 
-  Evaluate the response based on the job description provided.
+  Evaluate the response based on the job description and expression analysis provided.
 
-  Provide a score between 0 and 100.
-  Identify specific strengths and weaknesses in the response.
-  Offer concrete recommendations for improvement.
+  You must provide scores from 0-100 for each of the following five categories:
+  - Communication: Clarity, structure (like STAR method), and conciseness.
+  - Confidence: Assessed from the language used. Is it assertive or hesitant?
+  - Fluency: Smoothness of speech. Penalize for implied filler words or rambling.
+  - Body Language: Use the provided facial expression analysis. A 'Positive' sentiment should have a high score (80-100), 'Neutral' a medium score (60-80), and 'Negative' a lower score (below 60). The expression was '{{expressionAnalysis.expression}}' with a '{{expressionAnalysis.sentiment}}' sentiment.
+  - Keyword Accuracy: Did the response incorporate skills and terms from the job description?
+
+  Calculate an 'overallScore' which is the average of the five category scores.
+
+  Also provide:
+  - strengths: 2-3 bullet points on what the user did well.
+  - weaknesses: 2-3 bullet points on areas for improvement.
+  - recommendations: A single, re-written, and improved example answer. This should be a direct suggestion for what the user could have said.
 
   Job Description: {{{jobDescription}}}
   Question: {{{question}}}

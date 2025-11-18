@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Progress } from '@/components/ui/progress';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { Mic, MicOff, SkipForward, Square, AlertTriangle, Video, VideoOff } from 'lucide-react';
+import { Mic, MicOff, SkipForward, Square, AlertTriangle, Video, VideoOff, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
@@ -17,15 +17,25 @@ export default function ActiveInterviewPage() {
   const router = useRouter();
   const params = useParams();
   const { toast } = useToast();
-  const { currentSession, setCurrentSessionById, updateCurrentSessionWithFrame } = useAppContext();
+  const { currentSession, setCurrentSessionById, updateCurrentSession, updateCurrentSessionWithFrame } = useAppContext();
   const [questionIndex, setQuestionIndex] = useState(0);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const [hasCameraPermission, setHasCameraPermission] = useState(true);
-  const [isCapturingFrame, setIsCapturingFrame] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const audioBlobRef = useRef<Blob | null>(null);
 
   useEffect(() => {
     const getCameraPermission = async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+         setHasCameraPermission(false);
+         toast({
+          variant: 'destructive',
+          title: 'Camera Not Supported',
+          description: 'Your browser does not support camera access.',
+        });
+        return;
+      }
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: true });
         setHasCameraPermission(true);
@@ -52,13 +62,12 @@ export default function ActiveInterviewPage() {
     if (params.id && typeof params.id === 'string') {
       setCurrentSessionById(params.id);
     }
-    return () => setCurrentSessionById(null);
   }, [params.id, setCurrentSessionById]);
   
   const { transcript, isListening, startListening, stopListening, setTranscript, hasRecognitionSupport } = useSpeechRecognition();
 
-  const handleRecordingStop = (audioUrl: string) => {
-    // The frame capture and update happens in handleMicClick
+  const handleRecordingStop = (audioUrl: string, audioBlob: Blob) => {
+    audioBlobRef.current = audioBlob;
   };
   
   const { isRecording, startRecording, stopRecording } = useMediaRecorder(handleRecordingStop);
@@ -76,13 +85,13 @@ export default function ActiveInterviewPage() {
   }, [questionIndex, currentSession, setTranscript]);
   
   if (!currentSession) {
-    return <div className="flex justify-center items-center h-full"><p>Loading interview session...</p></div>;
+    return <div className="flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin" /> <p className="ml-2">Loading interview session...</p></div>;
   }
   
   const totalQuestions = currentSession.questions.length;
 
   const captureFrame = (): string | null => {
-    if (videoRef.current) {
+    if (videoRef.current && videoRef.current.readyState >= 2) {
       const canvas = document.createElement('canvas');
       canvas.width = videoRef.current.videoWidth;
       canvas.height = videoRef.current.videoHeight;
@@ -97,29 +106,31 @@ export default function ActiveInterviewPage() {
 
   const handleMicClick = async () => {
     if (isRecording) {
-      setIsCapturingFrame(true);
-      stopRecording();
+      setIsProcessing(true);
       stopListening();
+      stopRecording();
       
-      const frame = captureFrame();
-      const audioBlobUrl = await new Promise<string>(resolve => {
-          const originalOnStop = (audioUrl: string) => resolve(audioUrl);
-          const { stopRecording: stop } = useMediaRecorder(originalOnStop);
-          // This seems wrong, let's refactor useMediaRecorder or this part
-      });
-
-      // A bit of a hack to get the audio URL since the callback is tricky.
-      // Refactoring useMediaRecorder to return the blob would be better.
-      // For now, we will update the session in a delayed fashion.
+      // Wait for the recording to stop and blob to be set
       setTimeout(() => {
-        const lastSession = currentSession;
-        if(lastSession?.questions[questionIndex].audioUrl) {
-           updateCurrentSessionWithFrame(questionIndex, transcript, lastSession.questions[questionIndex].audioUrl!, frame);
+        const frame = captureFrame();
+        if (audioBlobRef.current) {
+          const audioUrl = URL.createObjectURL(audioBlobRef.current);
+          if (transcript.trim().length === 0) {
+            toast({
+              variant: 'destructive',
+              title: 'No answer detected',
+              description: 'Please provide an answer before submitting.',
+            });
+            setIsProcessing(false);
+            return;
+          }
+          updateCurrentSessionWithFrame(questionIndex, transcript, audioUrl, frame);
         }
-         setIsCapturingFrame(false);
-      }, 1000);
+        setIsProcessing(false);
+      }, 500); // Small delay to ensure recorder onstop has fired
 
     } else {
+      setTranscript('');
       startRecording();
       startListening();
     }
@@ -130,10 +141,18 @@ export default function ActiveInterviewPage() {
       stopRecording();
       stopListening();
     }
-    if (questionIndex < totalQuestions - 1) {
-      setQuestionIndex(prev => prev + 1);
+    if (currentSession.questions[questionIndex].response) {
+      if (questionIndex < totalQuestions - 1) {
+        setQuestionIndex(prev => prev + 1);
+      } else {
+        router.push(`/interview/${currentSession.id}/results`);
+      }
     } else {
-      router.push(`/interview/${currentSession.id}/results`);
+       toast({
+        title: "Please answer the question",
+        description: "Click the microphone to record your answer first.",
+        variant: "destructive"
+      });
     }
   };
   
@@ -171,7 +190,7 @@ export default function ActiveInterviewPage() {
             </CardHeader>
             <CardContent>
                 <div className='aspect-video bg-secondary rounded-md flex items-center justify-center'>
-                    <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted />
+                    <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted playsInline />
                 </div>
                 {!hasCameraPermission && (
                     <Alert variant="destructive" className="mt-2">
@@ -202,7 +221,7 @@ export default function ActiveInterviewPage() {
 
       <div className="flex-grow">
         <Textarea
-          placeholder="Your answer... (voice input will appear here)"
+          placeholder={isListening ? "Listening..." : "Your answer... (voice input will appear here)"}
           className="h-full min-h-[100px] text-base"
           value={transcript}
           onChange={(e) => setTranscript(e.target.value)}
@@ -215,10 +234,10 @@ export default function ActiveInterviewPage() {
           size="icon"
           className="w-20 h-20 rounded-full"
           onClick={handleMicClick}
-          disabled={!hasRecognitionSupport || !hasCameraPermission || isCapturingFrame}
+          disabled={!hasRecognitionSupport || !hasCameraPermission || isProcessing}
           variant={isRecording ? 'destructive' : 'default'}
         >
-          {isRecording ? <Square className="h-8 w-8" /> : <Mic className="h-8 w-8" />}
+          {isProcessing ? <Loader2 className="h-8 w-8 animate-spin" /> : isRecording ? <Square className="h-8 w-8" /> : <Mic className="h-8 w-8" />}
         </Button>
       </div>
 
@@ -231,7 +250,7 @@ export default function ActiveInterviewPage() {
             <AlertDialogHeader>
               <AlertDialogTitle>Are you sure you want to end the interview?</AlertDialogTitle>
               <AlertDialogDescription>
-                You can review your results for the answered questions.
+                You can review your results for the answered questions. Any unanswered questions will be skipped.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -240,10 +259,18 @@ export default function ActiveInterviewPage() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-        <Button onClick={goToNextQuestion}>
-          {questionIndex === totalQuestions - 1 ? 'Finish & View Results' : 'Next Question'}
-          <SkipForward className="ml-2 h-4 w-4" />
-        </Button>
+        
+        {currentSession.questions[questionIndex].response ? (
+            <Button onClick={goToNextQuestion}>
+              {questionIndex === totalQuestions - 1 ? 'Finish & View Results' : 'Next Question'}
+              <SkipForward className="ml-2 h-4 w-4" />
+            </Button>
+          ) : (
+             <Button onClick={handleMicClick} disabled={isProcessing || isRecording || !hasRecognitionSupport || !hasCameraPermission}>
+              Submit Answer
+            </Button>
+          )
+        }
       </div>
     </div>
   );

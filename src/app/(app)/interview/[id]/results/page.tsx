@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAppContext } from '@/lib/context/AppContext';
 import { provideInstantFeedback } from '@/ai/flows/provide-instant-feedback-on-responses';
@@ -9,35 +9,38 @@ import type { FeedbackOutput, ExpressionAnalysisOutput } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { CheckCircle, XCircle, Star, BrainCircuit, Loader2, Play, Pause, RefreshCw, Share2, Smile, Meh, Frown } from 'lucide-react';
+import { CheckCircle, XCircle, Star, BrainCircuit, Loader2, Play, Pause, RefreshCw, Share2, Smile, Meh, Frown, MessageSquare, Zap, Mic, Wind, Award } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import Image from 'next/image';
 
 const CircularProgress = ({ score }: { score: number }) => {
-    const radius = 50;
+    const radius = 60;
     const circumference = 2 * Math.PI * radius;
     const offset = circumference - (score / 100) * circumference;
 
     return (
-        <div className="relative flex items-center justify-center w-40 h-40">
-            <svg className="w-full h-full" viewBox="0 0 120 120">
-                <circle className="text-secondary" strokeWidth="10" stroke="currentColor" fill="transparent" r={radius} cx="60" cy="60" />
+        <div className="relative flex items-center justify-center w-48 h-48">
+            <svg className="w-full h-full" viewBox="0 0 140 140">
+                <circle className="text-secondary" strokeWidth="12" stroke="currentColor" fill="transparent" r={radius} cx="70" cy="70" />
                 <circle
                     className="text-primary"
-                    strokeWidth="10"
+                    strokeWidth="12"
                     strokeDasharray={circumference}
                     strokeDashoffset={offset}
                     strokeLinecap="round"
                     stroke="currentColor"
                     fill="transparent"
                     r={radius}
-                    cx="60"
-                    cy="60"
-                    transform="rotate(-90 60 60)"
+                    cx="70"
+                    cy="70"
+                    transform="rotate(-90 70 70)"
                 />
             </svg>
-            <span className="absolute text-3xl font-bold">{score}%</span>
+            <div className="absolute flex flex-col items-center">
+                 <span className="text-4xl font-bold">{score}</span>
+                 <span className="text-sm text-muted-foreground">Overall</span>
+            </div>
         </div>
     );
 };
@@ -58,6 +61,14 @@ const SentimentIcon = ({ sentiment }: { sentiment: 'Positive' | 'Negative' | 'Ne
     if (sentiment === 'Negative') return <Frown className="h-5 w-5 text-red-500" />;
     return <Meh className="h-5 w-5 text-yellow-500" />;
 };
+
+const ScoreCard = ({ label, score, icon: Icon }: { label: string, score: number, icon: React.ElementType }) => (
+    <Card className="flex flex-col items-center justify-center p-4 text-center">
+        <Icon className="h-6 w-6 mb-2 text-primary" />
+        <p className="text-2xl font-bold">{score}</p>
+        <p className="text-xs text-muted-foreground">{label}</p>
+    </Card>
+);
 
 
 export default function ResultsPage() {
@@ -80,32 +91,37 @@ export default function ResultsPage() {
             if (!currentSession) return;
             setIsLoading(true);
 
-            const answeredQuestions = currentSession.questions.filter(q => q.response);
+            const answeredQuestions = currentSession.questions.filter(q => q.response && q.frameDataUrl);
 
-            const feedbackPromises = answeredQuestions.map(q =>
-                provideInstantFeedback({
+            // 1. Analyze expressions first
+            const expressionPromises = answeredQuestions.map(q =>
+                analyzeExpressionsFromImage({ photoDataUri: q.frameDataUrl! })
+            );
+            const expressionResults = await Promise.allSettled(expressionPromises);
+            const expressionData = expressionResults.map(res => res.status === 'fulfilled' ? res.value : null);
+            setExpressionAnalyses(expressionData);
+
+            // 2. Then, get feedback using expression analysis results
+            const feedbackPromises = answeredQuestions.map((q, index) => {
+                const expression = expressionData[index];
+                if (!expression) return Promise.resolve(null);
+                
+                return provideInstantFeedback({
                     question: q.question,
                     response: q.response!,
                     jobDescription: `The candidate is applying for a ${currentSession.experienceLevel} ${currentSession.jobRole} role in the ${currentSession.industry} industry.`,
+                    expressionAnalysis: {
+                        expression: expression.expression,
+                        sentiment: expression.sentiment,
+                        confidence: expression.confidence,
+                    }
                 })
-            );
+            });
 
-            const expressionPromises = answeredQuestions.map(q =>
-                q.frameDataUrl
-                    ? analyzeExpressionsFromImage({ photoDataUri: q.frameDataUrl })
-                    : Promise.resolve(null)
-            );
-
-            const [feedbackResults, expressionResults] = await Promise.all([
-                Promise.allSettled(feedbackPromises),
-                Promise.allSettled(expressionPromises),
-            ]);
-
+            const feedbackResults = await Promise.allSettled(feedbackPromises);
             const feedbackData = feedbackResults.map(res => res.status === 'fulfilled' ? res.value : null);
-            const expressionData = expressionResults.map(res => res.status === 'fulfilled' ? res.value : null);
-
+            
             setFeedback(feedbackData);
-            setExpressionAnalyses(expressionData);
             setIsLoading(false);
         };
 
@@ -116,7 +132,7 @@ export default function ResultsPage() {
     
     const overallScore = useMemo(() => {
         if (feedback.length === 0) return 0;
-        const total = feedback.reduce((sum, f) => sum + (f?.score || 0), 0);
+        const total = feedback.reduce((sum, f) => sum + (f?.overallScore || 0), 0);
         return Math.round(total / feedback.length);
     }, [feedback]);
 
@@ -152,7 +168,7 @@ export default function ResultsPage() {
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-col md:flex-row items-center gap-8">
-                    {isLoading ? <Skeleton className="w-40 h-40 rounded-full" /> : <CircularProgress score={overallScore} />}
+                    {isLoading ? <Skeleton className="w-48 h-48 rounded-full" /> : <CircularProgress score={overallScore} />}
                     <div className="space-y-2 text-center md:text-left">
                         <h3 className="text-2xl font-bold">Great Job!</h3>
                         <p className="text-muted-foreground">
@@ -190,75 +206,68 @@ export default function ResultsPage() {
                                     <AccordionTrigger>
                                         <div className="flex items-center justify-between w-full pr-4">
                                             <span className="text-left font-semibold truncate mr-4">Q{q.originalIndex + 1}: {q.question}</span>
-                                            {fb && <span className={`font-bold text-lg px-3 py-1 rounded-full ${fb.score > 75 ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>{fb.score}</span>}
+                                            {fb && <span className={`font-bold text-lg px-3 py-1 rounded-full ${fb.overallScore > 75 ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>{fb.overallScore}</span>}
                                         </div>
                                     </AccordionTrigger>
-                                    <AccordionContent className="space-y-4">
-                                        <Separator />
+                                    <AccordionContent className="space-y-6 pt-4">
                                         
-                                        <div className="grid md:grid-cols-3 gap-4">
-                                            <div className="md:col-span-2 p-4 bg-secondary/50 rounded-md">
-                                                <p className="font-semibold mb-2">Your Answer:</p>
-                                                <p className="text-muted-foreground italic">"{q.response}"</p>
-                                                {q.audioUrl && (
-                                                    <Button variant="outline" size="sm" className="mt-2" onClick={() => toggleAudio(q.audioUrl!, q.originalIndex)}>
-                                                        {audioPlayer?.isPlaying && audioPlayer.questionIndex === q.originalIndex ? <Pause className="mr-2 h-4 w-4" /> : <Play className="mr-2 h-4 w-4" />}
-                                                        Playback
-                                                    </Button>
-                                                )}
-                                            </div>
-                                             <div className="md:col-span-1">
-                                                 <p className="font-semibold mb-2 text-center">Expression Analysis</p>
-                                                 {q.frameDataUrl && (
-                                                     <div className="relative aspect-video rounded-md overflow-hidden border">
-                                                         <Image src={q.frameDataUrl} alt="Your expression" layout="fill" objectFit="cover" />
-                                                     </div>
-                                                 )}
-                                                 {expression && (
-                                                     <div className="mt-2 p-2 bg-secondary/50 rounded-md text-sm text-center">
-                                                         <div className='flex items-center justify-center gap-2'>
-                                                            <SentimentIcon sentiment={expression.sentiment} />
-                                                            <p><span className='font-semibold'>{expression.expression}</span> ({expression.sentiment})</p>
-                                                         </div>
-                                                          <p className='text-xs text-muted-foreground'>Confidence: {(expression.confidence * 100).toFixed(0)}%</p>
-                                                     </div>
-                                                 )}
-                                            </div>
+                                        <div className="p-4 bg-secondary/50 rounded-md">
+                                            <p className="font-semibold mb-2">Your Answer:</p>
+                                            <p className="text-muted-foreground italic">"{q.response}"</p>
+                                            {q.audioUrl && (
+                                                <Button variant="outline" size="sm" className="mt-2" onClick={() => toggleAudio(q.audioUrl!, q.originalIndex)}>
+                                                    {audioPlayer?.isPlaying && audioPlayer.questionIndex === q.originalIndex ? <Pause className="mr-2 h-4 w-4" /> : <Play className="mr-2 h-4 w-4" />}
+                                                    Playback
+                                                </Button>
+                                            )}
                                         </div>
+                                        
+                                        {fb && (
+                                            <div>
+                                                 <h4 className="font-semibold text-lg mb-2">AI Score Card</h4>
+                                                 <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+                                                    <ScoreCard label="Communication" score={fb.communicationScore} icon={MessageSquare} />
+                                                    <ScoreCard label="Confidence" score={fb.confidenceScore} icon={Award} />
+                                                    <ScoreCard label="Fluency" score={fb.fluencyScore} icon={Wind} />
+                                                    <ScoreCard label="Body Language" score={fb.bodyLanguageScore} icon={Smile} />
+                                                    <ScoreCard label="Keywords" score={fb.keywordAccuracyScore} icon={Zap} />
+                                                 </div>
+                                            </div>
+                                        )}
 
                                         <div className="grid md:grid-cols-2 gap-4">
                                             <Card>
-                                                <CardHeader className="flex-row items-center gap-2 space-y-0">
+                                                <CardHeader className="flex-row items-center gap-2 space-y-0 p-4">
                                                     <CheckCircle className="h-5 w-5 text-green-500" />
                                                     <h4 className="font-semibold">Strengths</h4>
                                                 </CardHeader>
-                                                <CardContent>
+                                                <CardContent className="p-4 pt-0">
                                                     <ul className="list-disc pl-5 space-y-1 text-sm">
                                                         {fb?.strengths.map((s, i) => <li key={i}>{s}</li>)}
                                                     </ul>
                                                 </CardContent>
                                             </Card>
                                              <Card>
-                                                <CardHeader className="flex-row items-center gap-2 space-y-0">
+                                                <CardHeader className="flex-row items-center gap-2 space-y-0 p-4">
                                                     <XCircle className="h-5 w-5 text-destructive" />
                                                     <h4 className="font-semibold">Areas for Improvement</h4>
                                                 </CardHeader>
-                                                <CardContent>
+                                                <CardContent className="p-4 pt-0">
                                                     <ul className="list-disc pl-5 space-y-1 text-sm">
                                                          {fb?.weaknesses.map((w, i) => <li key={i}>{w}</li>)}
                                                     </ul>
                                                 </CardContent>
                                             </Card>
                                         </div>
-                                         <Card>
-                                            <CardHeader className="flex-row items-center gap-2 space-y-0">
+                                         <Card className="bg-primary/5">
+                                            <CardHeader className="flex-row items-center gap-2 space-y-0 p-4">
                                                 <Star className="h-5 w-5 text-yellow-500" />
-                                                <h4 className="font-semibold">AI Recommendations</h4>
+                                                <h4 className="font-semibold">AI Recommended Answer</h4>
                                             </CardHeader>
-                                            <CardContent>
-                                                <ul className="list-disc pl-5 space-y-1 text-sm">
-                                                    {fb?.recommendations.map((r, i) => <li key={i}>{r}</li>)}
-                                                </ul>
+                                            <CardContent className="p-4 pt-0">
+                                                <p className="text-sm italic text-muted-foreground">
+                                                    {fb?.recommendations}
+                                                </p>
                                             </CardContent>
                                         </Card>
                                     </AccordionContent>

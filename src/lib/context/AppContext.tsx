@@ -95,7 +95,9 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         response,
         audioUrl,
       };
-      return { ...prev, questions: updatedQuestions };
+      const newSession = { ...prev, questions: updatedQuestions };
+      setSessions(sessions.map(s => s.id === newSession.id ? newSession : s));
+      return newSession;
     });
   };
 
