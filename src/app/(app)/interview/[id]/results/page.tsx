@@ -4,13 +4,15 @@ import { useEffect, useState, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAppContext } from '@/lib/context/AppContext';
 import { provideInstantFeedback } from '@/ai/flows/provide-instant-feedback-on-responses';
-import type { FeedbackOutput } from '@/lib/types';
+import { analyzeExpressionsFromImage } from '@/ai/flows/analyze-expressions-from-image';
+import type { FeedbackOutput, ExpressionAnalysisOutput } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { CheckCircle, XCircle, Star, BrainCircuit, Loader2, Play, Pause, RefreshCw, Share2 } from 'lucide-react';
+import { CheckCircle, XCircle, Star, BrainCircuit, Loader2, Play, Pause, RefreshCw, Share2, Smile, Meh, Frown } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
+import Image from 'next/image';
 
 const CircularProgress = ({ score }: { score: number }) => {
     const radius = 50;
@@ -51,11 +53,19 @@ const FeedbackItemSkeleton = () => (
     </AccordionItem>
 );
 
+const SentimentIcon = ({ sentiment }: { sentiment: 'Positive' | 'Negative' | 'Neutral' }) => {
+    if (sentiment === 'Positive') return <Smile className="h-5 w-5 text-green-500" />;
+    if (sentiment === 'Negative') return <Frown className="h-5 w-5 text-red-500" />;
+    return <Meh className="h-5 w-5 text-yellow-500" />;
+};
+
+
 export default function ResultsPage() {
     const router = useRouter();
     const params = useParams();
     const { currentSession, setCurrentSessionById } = useAppContext();
     const [feedback, setFeedback] = useState<(FeedbackOutput | null)[]>([]);
+    const [expressionAnalyses, setExpressionAnalyses] = useState<(ExpressionAnalysisOutput | null)[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [audioPlayer, setAudioPlayer] = useState<{ player: HTMLAudioElement; isPlaying: boolean; questionIndex: number } | null>(null);
 
@@ -69,19 +79,33 @@ export default function ResultsPage() {
         const fetchFeedback = async () => {
             if (!currentSession) return;
             setIsLoading(true);
-            const feedbackPromises = currentSession.questions
-                .filter(q => q.response)
-                .map(q =>
-                    provideInstantFeedback({
-                        question: q.question,
-                        response: q.response!,
-                        jobDescription: `The candidate is applying for a ${currentSession.experienceLevel} ${currentSession.jobRole} role in the ${currentSession.industry} industry.`,
-                    })
-                );
 
-            const results = await Promise.allSettled(feedbackPromises);
-            const feedbackData = results.map(res => res.status === 'fulfilled' ? res.value : null);
+            const answeredQuestions = currentSession.questions.filter(q => q.response);
+
+            const feedbackPromises = answeredQuestions.map(q =>
+                provideInstantFeedback({
+                    question: q.question,
+                    response: q.response!,
+                    jobDescription: `The candidate is applying for a ${currentSession.experienceLevel} ${currentSession.jobRole} role in the ${currentSession.industry} industry.`,
+                })
+            );
+
+            const expressionPromises = answeredQuestions.map(q =>
+                q.frameDataUrl
+                    ? analyzeExpressionsFromImage({ photoDataUri: q.frameDataUrl })
+                    : Promise.resolve(null)
+            );
+
+            const [feedbackResults, expressionResults] = await Promise.all([
+                Promise.allSettled(feedbackPromises),
+                Promise.allSettled(expressionPromises),
+            ]);
+
+            const feedbackData = feedbackResults.map(res => res.status === 'fulfilled' ? res.value : null);
+            const expressionData = expressionResults.map(res => res.status === 'fulfilled' ? res.value : null);
+
             setFeedback(feedbackData);
+            setExpressionAnalyses(expressionData);
             setIsLoading(false);
         };
 
@@ -115,6 +139,8 @@ export default function ResultsPage() {
     if (!currentSession) {
         return <div className="flex items-center justify-center pt-20"><Loader2 className="h-8 w-8 animate-spin" /></div>;
     }
+    
+    const answeredQuestions = currentSession.questions.map((q, i) => ({...q, originalIndex: i})).filter(q => q.response);
 
     return (
         <div className="max-w-4xl mx-auto space-y-6 pb-12">
@@ -154,31 +180,50 @@ export default function ResultsPage() {
                 </CardHeader>
                 <CardContent>
                     <Accordion type="single" collapsible className="w-full">
-                        {currentSession.questions.map((q, index) => {
-                             if (!q.response) return null;
+                        {isLoading && Array.from({ length: answeredQuestions.length || 3 }).map((_, index) => <FeedbackItemSkeleton key={index} />)}
+                        {!isLoading && answeredQuestions.map((q, index) => {
                              const fb = feedback[index];
-
-                             if (isLoading) return <FeedbackItemSkeleton key={index} />;
+                             const expression = expressionAnalyses[index];
 
                              return (
-                                <AccordionItem key={index} value={`item-${index}`}>
+                                <AccordionItem key={q.originalIndex} value={`item-${q.originalIndex}`}>
                                     <AccordionTrigger>
                                         <div className="flex items-center justify-between w-full pr-4">
-                                            <span className="text-left font-semibold truncate mr-4">Q{index + 1}: {q.question}</span>
+                                            <span className="text-left font-semibold truncate mr-4">Q{q.originalIndex + 1}: {q.question}</span>
                                             {fb && <span className={`font-bold text-lg px-3 py-1 rounded-full ${fb.score > 75 ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>{fb.score}</span>}
                                         </div>
                                     </AccordionTrigger>
                                     <AccordionContent className="space-y-4">
                                         <Separator />
-                                        <div className="p-4 bg-secondary/50 rounded-md">
-                                            <p className="font-semibold mb-2">Your Answer:</p>
-                                            <p className="text-muted-foreground italic">"{q.response}"</p>
-                                            {q.audioUrl && (
-                                                <Button variant="outline" size="sm" className="mt-2" onClick={() => toggleAudio(q.audioUrl!, index)}>
-                                                    {audioPlayer?.isPlaying && audioPlayer.questionIndex === index ? <Pause className="mr-2 h-4 w-4" /> : <Play className="mr-2 h-4 w-4" />}
-                                                    Playback
-                                                </Button>
-                                            )}
+                                        
+                                        <div className="grid md:grid-cols-3 gap-4">
+                                            <div className="md:col-span-2 p-4 bg-secondary/50 rounded-md">
+                                                <p className="font-semibold mb-2">Your Answer:</p>
+                                                <p className="text-muted-foreground italic">"{q.response}"</p>
+                                                {q.audioUrl && (
+                                                    <Button variant="outline" size="sm" className="mt-2" onClick={() => toggleAudio(q.audioUrl!, q.originalIndex)}>
+                                                        {audioPlayer?.isPlaying && audioPlayer.questionIndex === q.originalIndex ? <Pause className="mr-2 h-4 w-4" /> : <Play className="mr-2 h-4 w-4" />}
+                                                        Playback
+                                                    </Button>
+                                                )}
+                                            </div>
+                                             <div className="md:col-span-1">
+                                                 <p className="font-semibold mb-2 text-center">Expression Analysis</p>
+                                                 {q.frameDataUrl && (
+                                                     <div className="relative aspect-video rounded-md overflow-hidden border">
+                                                         <Image src={q.frameDataUrl} alt="Your expression" layout="fill" objectFit="cover" />
+                                                     </div>
+                                                 )}
+                                                 {expression && (
+                                                     <div className="mt-2 p-2 bg-secondary/50 rounded-md text-sm text-center">
+                                                         <div className='flex items-center justify-center gap-2'>
+                                                            <SentimentIcon sentiment={expression.sentiment} />
+                                                            <p><span className='font-semibold'>{expression.expression}</span> ({expression.sentiment})</p>
+                                                         </div>
+                                                          <p className='text-xs text-muted-foreground'>Confidence: {(expression.confidence * 100).toFixed(0)}%</p>
+                                                     </div>
+                                                 )}
+                                            </div>
                                         </div>
 
                                         <div className="grid md:grid-cols-2 gap-4">

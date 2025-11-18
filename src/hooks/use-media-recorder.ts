@@ -8,44 +8,45 @@ export const useMediaRecorder = (onStop: (blobUrl: string, blob: Blob) => void) 
   const audioChunksRef = useRef<Blob[]>([]);
 
   const startRecording = useCallback(async () => {
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-      try {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+        return;
+    }
+    
+    try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        mediaRecorderRef.current = new MediaRecorder(stream);
+        const recorder = new MediaRecorder(stream);
+        mediaRecorderRef.current = recorder;
         audioChunksRef.current = [];
 
-        mediaRecorderRef.current.ondataavailable = (event) => {
+        recorder.ondataavailable = (event) => {
           if (event.data.size > 0) {
             audioChunksRef.current.push(event.data);
           }
         };
 
-        mediaRecorderRef.current.onstop = () => {
+        recorder.onstop = () => {
           const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
           const audioUrl = URL.createObjectURL(audioBlob);
           onStop(audioUrl, audioBlob);
           audioChunksRef.current = [];
           
           // Stop all tracks on the stream to turn off the microphone light
-          if (mediaRecorderRef.current) {
-            mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
-          }
+          recorder.stream.getTracks().forEach(track => track.stop());
         };
 
-        mediaRecorderRef.current.start();
+        recorder.start();
         setIsRecording(true);
       } catch (err) {
         console.error("Error accessing microphone:", err);
       }
-    }
   }, [onStop]);
 
   const stopRecording = useCallback(() => {
-    if (mediaRecorderRef.current && isRecording) {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
       mediaRecorderRef.current.stop();
       setIsRecording(false);
     }
-  }, [isRecording]);
+  }, []);
 
   return { isRecording, startRecording, stopRecording };
 };

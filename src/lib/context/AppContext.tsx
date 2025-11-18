@@ -22,6 +22,12 @@ interface AppContextType {
     response: string,
     audioUrl: string
   ) => void;
+  updateCurrentSessionWithFrame: (
+    questionIndex: number,
+    response: string,
+    audioUrl: string,
+    frameDataUrl: string | null
+  ) => void;
   setCurrentSessionById: (sessionId: string | null) => void;
 }
 
@@ -92,6 +98,27 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
       return { ...prev, questions: updatedQuestions };
     });
   };
+
+  const updateCurrentSessionWithFrame = (
+    questionIndex: number,
+    response: string,
+    audioUrl: string,
+    frameDataUrl: string | null
+  ) => {
+     setCurrentSession(prev => {
+      if (!prev) return null;
+      const updatedQuestions = [...prev.questions];
+      updatedQuestions[questionIndex] = {
+        ...updatedQuestions[questionIndex],
+        response,
+        audioUrl,
+        frameDataUrl: frameDataUrl ?? undefined,
+      };
+       const newSession = { ...prev, questions: updatedQuestions };
+       setSessions(sessions.map(s => s.id === newSession.id ? newSession : s));
+      return newSession;
+    });
+  };
   
   const setCurrentSessionById = (sessionId: string | null) => {
     if (sessionId === null) {
@@ -104,7 +131,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <AppContext.Provider
-      value={{ user, sessions, currentSession, isLoading, createInterviewSession, updateCurrentSession, setCurrentSessionById }}
+      value={{ user, sessions, currentSession, isLoading, createInterviewSession, updateCurrentSession, updateCurrentSessionWithFrame, setCurrentSessionById }}
     >
       {children}
     </AppContext.Provider>
