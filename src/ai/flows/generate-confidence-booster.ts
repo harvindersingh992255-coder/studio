@@ -10,7 +10,7 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-export const GenerateConfidenceBoosterInputSchema = z.object({
+const GenerateConfidenceBoosterInputSchema = z.object({
   name: z.string().describe("The user's first name."),
   jobRole: z.string().describe('The job role the user is practicing for.'),
 });
@@ -18,7 +18,7 @@ export type GenerateConfidenceBoosterInput = z.infer<
   typeof GenerateConfidenceBoosterInputSchema
 >;
 
-export const GenerateConfidenceBoosterOutputSchema = z.object({
+const GenerateConfidenceBoosterOutputSchema = z.object({
   message: z.string().describe('A short, encouraging, and personalized message for the user.'),
 });
 export type GenerateConfidenceBoosterOutput = z.infer<
