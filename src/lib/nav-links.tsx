@@ -3,6 +3,7 @@ import {
   BookOpen,
   Bot,
   BrainCircuit,
+  ClipboardCheck,
   HelpCircle,
   History,
   Home,
@@ -22,6 +23,7 @@ export const primaryNavLinks = [
 export const secondaryNavLinks = [
   { href: '/history', label: 'Interview History', icon: History },
   { href: '/questions', label: 'Question Bank', icon: Bot },
+  { href: '/resume', label: 'Resume Analyzer', icon: ClipboardCheck },
 ];
 
 export const utilityNavLinks = [

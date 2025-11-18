@@ -19,7 +19,9 @@ export type GenerateConfidenceBoosterInput = z.infer<
 >;
 
 const GenerateConfidenceBoosterOutputSchema = z.object({
-  message: z.string().describe('A short, encouraging, and personalized message for the user.'),
+  message: z
+    .string()
+    .describe('A short, encouraging, and personalized message for the user.'),
 });
 export type GenerateConfidenceBoosterOutput = z.infer<
   typeof GenerateConfidenceBoosterOutputSchema
@@ -28,7 +30,8 @@ export type GenerateConfidenceBoosterOutput = z.infer<
 export async function generateConfidenceBooster(
   input: GenerateConfidenceBoosterInput
 ): Promise<GenerateConfidenceBoosterOutput> {
-  return generateConfidenceBoosterFlow(input);
+  const {output} = await confidenceBoosterPrompt(input);
+  return output!;
 }
 
 const confidenceBoosterPrompt = ai.definePrompt({
@@ -41,15 +44,3 @@ Generate a short, personalized, and confidence-boosting message (2-3 sentences) 
 
 Be positive, uplifting, and focus on their potential.`,
 });
-
-const generateConfidenceBoosterFlow = ai.defineFlow(
-  {
-    name: 'generateConfidenceBoosterFlow',
-    inputSchema: GenerateConfidenceBoosterInputSchema,
-    outputSchema: GenerateConfidenceBoosterOutputSchema,
-  },
-  async input => {
-    const {output} = await confidenceBoosterPrompt(input);
-    return output!;
-  }
-);
