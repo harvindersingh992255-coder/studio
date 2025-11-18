@@ -10,6 +10,7 @@ import {
   LogOut,
   Settings,
   User,
+  Zap,
 } from 'lucide-react';
 
 export const primaryNavLinks = [
@@ -26,6 +27,7 @@ export const secondaryNavLinks = [
 ];
 
 export const utilityNavLinks = [
+  { href: '/pricing', label: 'Upgrade', icon: Zap },
   { href: '/settings', label: 'Settings', icon: Settings },
   { href: '/help', label: 'Help & Support', icon: HelpCircle },
   { href: '/login', label: 'Logout', icon: LogOut },
