@@ -25,7 +25,7 @@ export const secondaryNavLinks = [
 ];
 
 export const utilityNavLinks = [
-  { href: '#', label: 'Settings', icon: Settings },
-  { href: '#', label: 'Help & Support', icon: HelpCircle },
+  { href: '/settings', label: 'Settings', icon: Settings },
+  { href: '/help', label: 'Help & Support', icon: HelpCircle },
   { href: '/login', label: 'Logout', icon: LogOut },
 ];
