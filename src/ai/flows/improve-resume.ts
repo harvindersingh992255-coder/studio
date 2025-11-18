@@ -44,28 +44,6 @@ export const ImproveResumeOutputSchema = z.object({
 });
 export type ImproveResumeOutput = z.infer<typeof ImproveResumeOutputSchema>;
 
-const improveResumePrompt = ai.definePrompt({
-  name: 'improveResumePrompt',
-  input: {schema: ImproveResumeInputSchema},
-  output: {schema: ImproveResumeOutputSchema},
-  prompt: `You are an expert career coach and resume writer. Analyze the provided resume against the given job description.
-
-  Your task is to provide a detailed analysis to help the user improve their resume for this specific job application.
-
-  1.  **Alignment Score**: Calculate a score from 0-100 that represents how well the resume is tailored to the job description. A higher score means better alignment.
-  2.  **Keyword Analysis**:
-      - Identify keywords and skills from the job description that are present in the resume ('matchedKeywords').
-      - Identify important keywords and skills from the job description that are missing from the resume ('missingKeywords').
-  3.  **Improvement Suggestions**: Provide a list of clear, actionable suggestions. For example, "Quantify your achievement in the 'Project X' bullet point by mentioning the percentage of performance increase" or "Rephrase your summary to highlight your experience with 'Agile methodologies' as mentioned in the job description."
-
-  **Job Description:**
-  {{{jobDescription}}}
-
-  **Resume Text:**
-  {{{resumeText}}}
-  `,
-});
-
 const improveResumeFlow = ai.defineFlow(
   {
     name: 'improveResumeFlow',
@@ -73,6 +51,28 @@ const improveResumeFlow = ai.defineFlow(
     outputSchema: ImproveResumeOutputSchema,
   },
   async input => {
+    const improveResumePrompt = ai.definePrompt({
+      name: 'improveResumePrompt',
+      input: {schema: ImproveResumeInputSchema},
+      output: {schema: ImproveResumeOutputSchema},
+      prompt: `You are an expert career coach and resume writer. Analyze the provided resume against the given job description.
+
+      Your task is to provide a detailed analysis to help the user improve their resume for this specific job application.
+
+      1.  **Alignment Score**: Calculate a score from 0-100 that represents how well the resume is tailored to the job description. A higher score means better alignment.
+      2.  **Keyword Analysis**:
+          - Identify keywords and skills from the job description that are present in the resume ('matchedKeywords').
+          - Identify important keywords and skills from the job description that are missing from the resume ('missingKeywords').
+      3.  **Improvement Suggestions**: Provide a list of clear, actionable suggestions. For example, "Quantify your achievement in the 'Project X' bullet point by mentioning the percentage of performance increase" or "Rephrase your summary to highlight your experience with 'Agile methodologies' as mentioned in the job description."
+
+      **Job Description:**
+      {{{jobDescription}}}
+
+      **Resume Text:**
+      {{{resumeText}}}
+      `,
+    });
+    
     const {output} = await improveResumePrompt(input);
     return output!;
   }
