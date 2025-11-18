@@ -11,7 +11,7 @@ import {ai} from '@/ai/genkit';
 import {z} from 'zod';
 
 export const ImproveResumeInputSchema = z.object({
-  resumeText: z.string().describe('The full text content of the user\'s resume.'),
+  resumeText: z.string().describe("The full text content of the user's resume."),
   jobDescription: z
     .string()
     .describe('The full text of the target job description.'),
@@ -44,13 +44,6 @@ export const ImproveResumeOutputSchema = z.object({
 });
 export type ImproveResumeOutput = z.infer<typeof ImproveResumeOutputSchema>;
 
-export async function improveResume(
-  input: ImproveResumeInput
-): Promise<ImproveResumeOutput> {
-  const {output} = await improveResumePrompt(input);
-  return output!;
-}
-
 const improveResumePrompt = ai.definePrompt({
   name: 'improveResumePrompt',
   input: {schema: ImproveResumeInputSchema},
@@ -72,3 +65,22 @@ const improveResumePrompt = ai.definePrompt({
   {{{resumeText}}}
   `,
 });
+
+const improveResumeFlow = ai.defineFlow(
+  {
+    name: 'improveResumeFlow',
+    inputSchema: ImproveResumeInputSchema,
+    outputSchema: ImproveResumeOutputSchema,
+  },
+  async input => {
+    const {output} = await improveResumePrompt(input);
+    return output!;
+  }
+);
+
+
+export async function improveResume(
+  input: ImproveResumeInput
+): Promise<ImproveResumeOutput> {
+  return improveResumeFlow(input);
+}
