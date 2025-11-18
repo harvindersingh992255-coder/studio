@@ -22,8 +22,11 @@ import {
 } from '@/components/ui/select';
 import { Slider } from '@/components/ui/slider';
 import { Checkbox } from '@/components/ui/checkbox';
-import { BrainCircuit, Loader2 } from 'lucide-react';
+import { BrainCircuit, Loader2, Sparkles } from 'lucide-react';
 import { useAppContext } from '@/lib/context/AppContext';
+import { generateConfidenceBooster } from '@/ai/flows/generate-confidence-booster';
+import { useEffect, useState } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const industries = ['Technology', 'Healthcare', 'Finance', 'Education', 'Marketing'];
 const interviewTypes = ['Behavioral', 'Technical', 'General', 'Situational'];
@@ -38,8 +41,54 @@ const practiceFormSchema = z.object({
 
 type PracticeFormValues = z.infer<typeof practiceFormSchema>;
 
+const ConfidenceBooster = ({ jobRole, userName }: { jobRole: string, userName: string }) => {
+    const [message, setMessage] = useState<string | null>(null);
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        const fetchBooster = async () => {
+            setIsLoading(true);
+            try {
+                const result = await generateConfidenceBooster({ jobRole, name: userName });
+                setMessage(result.message);
+            } catch (error) {
+                console.error("Failed to generate confidence booster:", error);
+                setMessage("You've got this! Take a deep breath and show them what you're made of.");
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        if (jobRole && userName) {
+            fetchBooster();
+        }
+    }, [jobRole, userName]);
+
+    return (
+        <Card className="bg-accent/30 border-accent">
+            <CardHeader className='flex-row items-center gap-3 space-y-0 pb-2'>
+                 <Sparkles className="h-6 w-6 text-accent" />
+                 <CardTitle className="text-accent">Your AI Confidence Coach</CardTitle>
+            </CardHeader>
+            <CardContent>
+                {isLoading ? (
+                  <div className='space-y-2'>
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-2/3" />
+                  </div>
+                ) : (
+                    <p className="text-sm font-medium text-accent-foreground/90 italic">
+                        "{message}"
+                    </p>
+                )}
+            </CardContent>
+        </Card>
+    );
+};
+
+
 export default function PracticePage() {
-  const { createInterviewSession, isLoading } = useAppContext();
+  const { user, createInterviewSession, isLoading: isCreatingSession } = useAppContext();
   const {
     control,
     handleSubmit,
@@ -61,6 +110,7 @@ export default function PracticePage() {
   };
   
   const numQuestions = watch('numberOfQuestions');
+  const jobRole = watch('jobRole');
 
   return (
     <div className="flex justify-center items-start pt-8">
@@ -76,6 +126,9 @@ export default function PracticePage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
+            
+            {user && jobRole && <ConfidenceBooster jobRole={jobRole} userName={user.name.split(' ')[0]} />}
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="jobRole">Job Role</Label>
@@ -181,8 +234,8 @@ export default function PracticePage() {
             </div>
           </CardContent>
           <CardFooter>
-            <Button type="submit" className="w-full" size="lg" disabled={isLoading}>
-              {isLoading ? (
+            <Button type="submit" className="w-full" size="lg" disabled={isCreatingSession}>
+              {isCreatingSession ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Generating Your Interview...
