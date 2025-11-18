@@ -44,18 +44,22 @@ export const ImproveResumeOutputSchema = z.object({
 });
 export type ImproveResumeOutput = z.infer<typeof ImproveResumeOutputSchema>;
 
-const improveResumeFlow = ai.defineFlow(
-  {
-    name: 'improveResumeFlow',
-    inputSchema: ImproveResumeInputSchema,
-    outputSchema: ImproveResumeOutputSchema,
-  },
-  async input => {
-    const improveResumePrompt = ai.definePrompt({
-      name: 'improveResumePrompt',
-      input: {schema: ImproveResumeInputSchema},
-      output: {schema: ImproveResumeOutputSchema},
-      prompt: `You are an expert career coach and resume writer. Analyze the provided resume against the given job description.
+
+export async function improveResume(
+  input: ImproveResumeInput
+): Promise<ImproveResumeOutput> {
+  const improveResumeFlow = ai.defineFlow(
+    {
+      name: 'improveResumeFlow',
+      inputSchema: ImproveResumeInputSchema,
+      outputSchema: ImproveResumeOutputSchema,
+    },
+    async input => {
+      const improveResumePrompt = ai.definePrompt({
+        name: 'improveResumePrompt',
+        input: {schema: ImproveResumeInputSchema},
+        output: {schema: ImproveResumeOutputSchema},
+        prompt: `You are an expert career coach and resume writer. Analyze the provided resume against the given job description.
 
       Your task is to provide a detailed analysis to help the user improve their resume for this specific job application.
 
@@ -71,16 +75,11 @@ const improveResumeFlow = ai.defineFlow(
       **Resume Text:**
       {{{resumeText}}}
       `,
-    });
-    
-    const {output} = await improveResumePrompt(input);
-    return output!;
-  }
-);
-
-
-export async function improveResume(
-  input: ImproveResumeInput
-): Promise<ImproveResumeOutput> {
+      });
+      
+      const {output} = await improveResumePrompt(input);
+      return output!;
+    }
+  );
   return improveResumeFlow(input);
 }
