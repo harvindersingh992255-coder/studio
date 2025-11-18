@@ -18,7 +18,7 @@ export default function LoginPage() {
         <CardHeader>
           <CardTitle className="text-2xl flex items-center gap-2">
             <BrainCircuit />
-            Login to SkillUp
+            Login to AI Interview
           </CardTitle>
           <CardDescription>
             Enter your email below to login to your account

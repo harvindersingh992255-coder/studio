@@ -41,7 +41,7 @@ function MobileLayout({ children }: { children: React.ReactNode }) {
        <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b bg-card px-4">
         <Link href="/dashboard" className="flex items-center gap-2 font-bold text-lg text-primary">
           <BrainCircuit />
-          <span>SkillUp</span>
+          <span>AI Interview</span>
         </Link>
         <Sheet>
           <SheetTrigger asChild>
@@ -70,7 +70,7 @@ function SidebarNav() {
       <div className="flex-grow">
         <Link href="/dashboard" className="flex items-center gap-2 font-bold text-xl text-primary mb-6">
           <BrainCircuit className="w-7 h-7" />
-          <span>SkillUp</span>
+          <span>AI Interview</span>
         </Link>
         <nav className="flex flex-col gap-1">
           <p className="text-xs text-muted-foreground px-2 pb-1">MENU</p>

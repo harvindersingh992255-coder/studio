@@ -18,7 +18,7 @@ export default function SignupPage() {
         <CardHeader>
           <CardTitle className="text-xl flex items-center gap-2">
             <BrainCircuit />
-            Create Your SkillUp Account
+            Create Your AI Interview Account
           </CardTitle>
           <CardDescription>
             Enter your information to create an account and start practicing.

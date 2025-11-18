@@ -11,7 +11,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'SkillUp: AI Mock Interview',
+  title: 'AI Interview: Mock Interviews',
   description: 'AI-powered mock interviews to build your confidence.',
 };
 
