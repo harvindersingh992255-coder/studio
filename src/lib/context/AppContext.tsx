@@ -1,10 +1,11 @@
 'use client';
 
-import React, { createContext, useContext, useState, ReactNode } from 'react';
-import type { User, InterviewSession, InterviewQuestion } from '@/lib/types';
+import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import type { User, InterviewSession } from '@/lib/types';
 import { generateInterviewQuestions } from '@/ai/flows/generate-realistic-interview-questions';
 import { useRouter } from 'next/navigation';
 import { useToast } from "@/hooks/use-toast";
+import { sampleHistory } from '@/lib/data';
 
 interface AppContextType {
   user: User | null;
@@ -17,12 +18,8 @@ interface AppContextType {
     experienceLevel: string;
     numberOfQuestions: number;
   }) => Promise<void>;
-  updateCurrentSession: (
-    questionIndex: number,
-    response: string,
-    audioUrl: string
-  ) => void;
-  updateCurrentSessionWithFrame: (
+  updateCurrentSessionWithFeedback: (sessionId: string, questionIndex: number, feedback: any) => void;
+   updateCurrentSessionWithFrame: (
     questionIndex: number,
     response: string,
     audioUrl: string,
@@ -49,6 +46,11 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const [sessions, setSessions] = useState<InterviewSession[]>([]);
   const [currentSession, setCurrentSession] = useState<InterviewSession | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    // Load sample history on initial load to populate charts
+    setSessions(sampleHistory);
+  }, []);
 
   const createInterviewSession = async (details: {
     jobRole: string;
@@ -82,25 +84,6 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const updateCurrentSession = (
-    questionIndex: number,
-    response: string,
-    audioUrl: string
-  ) => {
-    setCurrentSession(prev => {
-      if (!prev) return null;
-      const updatedQuestions = [...prev.questions];
-      updatedQuestions[questionIndex] = {
-        ...updatedQuestions[questionIndex],
-        response,
-        audioUrl,
-      };
-      const newSession = { ...prev, questions: updatedQuestions };
-      setSessions(sessions.map(s => s.id === newSession.id ? newSession : s));
-      return newSession;
-    });
-  };
-
   const updateCurrentSessionWithFrame = (
     questionIndex: number,
     response: string,
@@ -121,6 +104,32 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
       return newSession;
     });
   };
+
+  const updateCurrentSessionWithFeedback = (sessionId: string, questionIndex: number, feedback: any) => {
+    setSessions(prevSessions => {
+      const sessionIndex = prevSessions.findIndex(s => s.id === sessionId);
+      if (sessionIndex === -1) return prevSessions;
+
+      const newSessions = [...prevSessions];
+      const sessionToUpdate = { ...newSessions[sessionIndex] };
+      
+      sessionToUpdate.questions[questionIndex].feedback = feedback;
+
+      const validFeedbacks = sessionToUpdate.questions.map(q => q.feedback).filter(Boolean);
+      if (validFeedbacks.length > 0) {
+        const totalScore = validFeedbacks.reduce((sum, fb) => sum + (fb!.overallScore || 0), 0);
+        sessionToUpdate.overallScore = Math.round(totalScore / validFeedbacks.length);
+      }
+
+      newSessions[sessionIndex] = sessionToUpdate;
+
+      if (currentSession && currentSession.id === sessionId) {
+        setCurrentSession(sessionToUpdate);
+      }
+
+      return newSessions;
+    });
+  };
   
   const setCurrentSessionById = (sessionId: string | null) => {
     if (sessionId === null) {
@@ -133,7 +142,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <AppContext.Provider
-      value={{ user, sessions, currentSession, isLoading, createInterviewSession, updateCurrentSession, updateCurrentSessionWithFrame, setCurrentSessionById }}
+      value={{ user, sessions, currentSession, isLoading, createInterviewSession, updateCurrentSessionWithFrame, updateCurrentSessionWithFeedback, setCurrentSessionById }}
     >
       {children}
     </AppContext.Provider>

@@ -24,6 +24,7 @@ export type InterviewQuestion = {
   frameDataUrl?: string;
   feedback?: FeedbackOutput;
   expressionAnalysis?: ExpressionAnalysisOutput;
+  voiceAnalysis?: VoiceAnalysisOutput;
 };
 
 export type InterviewSession = {

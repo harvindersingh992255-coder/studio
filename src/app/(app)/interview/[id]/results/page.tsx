@@ -75,20 +75,20 @@ const ScoreCard = ({ label, score, icon: Icon }: { label: string, score: number,
 export default function ResultsPage() {
     const router = useRouter();
     const params = useParams();
-    const { currentSession, setCurrentSessionById } = useAppContext();
-    const [feedback, setFeedback] = useState<(FeedbackOutput | null)[]>([]);
-    const [expressionAnalyses, setExpressionAnalyses] = useState<(ExpressionAnalysisOutput | null)[]>([]);
-    const [voiceAnalyses, setVoiceAnalyses] = useState<(VoiceAnalysisOutput | null)[]>([]);
+    const sessionId = params.id as string;
+    const { currentSession, setCurrentSessionById, updateCurrentSessionWithFeedback } = useAppContext();
     const [isLoading, setIsLoading] = useState(true);
     const [audioPlayer, setAudioPlayer] = useState<{ player: HTMLAudioElement; isPlaying: boolean; questionIndex: number } | null>(null);
     
     const audioDataUris = useRef<Record<number, string>>({});
+    const processingRan = useRef(false);
+
 
     useEffect(() => {
-        if (params.id && typeof params.id === 'string') {
-            setCurrentSessionById(params.id);
+        if (sessionId) {
+            setCurrentSessionById(sessionId);
         }
-    }, [params.id, setCurrentSessionById]);
+    }, [sessionId, setCurrentSessionById]);
 
     useEffect(() => {
       const getAudioDataUris = async () => {
@@ -100,7 +100,7 @@ export default function ResultsPage() {
         for(let i = 0; i < answeredQuestions.length; i++) {
           const q = answeredQuestions[i];
           const originalIndex = currentSession.questions.findIndex(origQ => origQ.question === q.question);
-          if(q.audioUrl) {
+          if(q.audioUrl && !q.audioUrl.startsWith('data:')) {
               try {
                 const response = await fetch(q.audioUrl);
                 const blob = await response.blob();
@@ -113,6 +113,8 @@ export default function ResultsPage() {
               } catch (e) {
                 console.error("Could not fetch audio blob", e)
               }
+          } else if (q.audioUrl) {
+             urls[originalIndex] = q.audioUrl;
           }
         }
         audioDataUris.current = urls;
@@ -124,19 +126,25 @@ export default function ResultsPage() {
 
     useEffect(() => {
         const fetchFeedback = async () => {
-            if (!currentSession) return;
+            if (!currentSession || processingRan.current) return;
+
+            const questionsToProcess = currentSession.questions.map((q, i) => ({...q, originalIndex: i})).filter(q => q.response && !q.feedback);
+
+            if (questionsToProcess.length === 0) {
+                 setIsLoading(false);
+                return;
+            };
+
+            processingRan.current = true;
             setIsLoading(true);
 
-            const answeredQuestions = currentSession.questions.filter(q => q.response && q.frameDataUrl && q.audioUrl);
-
             // 1. Analyze expressions and voice in parallel
-            const expressionPromises = answeredQuestions.map(q =>
-                analyzeExpressionsFromImage({ photoDataUri: q.frameDataUrl! })
+            const expressionPromises = questionsToProcess.map(q =>
+                q.frameDataUrl ? analyzeExpressionsFromImage({ photoDataUri: q.frameDataUrl }) : Promise.resolve(null)
             );
 
-            const voicePromises = answeredQuestions.map((q, idx) => {
-               const originalIndex = currentSession.questions.findIndex(origQ => origQ.question === q.question);
-               const audioDataUri = audioDataUris.current[originalIndex];
+            const voicePromises = questionsToProcess.map((q) => {
+               const audioDataUri = audioDataUris.current[q.originalIndex];
                return audioDataUri ? analyzeVoiceEmotion({ audioDataUri }) : Promise.resolve(null);
             });
             
@@ -146,65 +154,40 @@ export default function ResultsPage() {
             ]);
 
             const expressionData = expressionResults.map(res => res.status === 'fulfilled' ? res.value : null);
-            setExpressionAnalyses(expressionData);
-            
             const voiceData = voiceResults.map(res => res.status === 'fulfilled' ? res.value : null);
-            setVoiceAnalyses(voiceData);
-
-            // 2. Then, get feedback using analysis results
-            const feedbackPromises = answeredQuestions.map((q, index) => {
-                const expression = expressionData[index];
-                const voice = voiceData[index];
-                if (!expression || !voice) return Promise.resolve(null);
-                
-                return provideInstantFeedback({
-                    question: q.question,
-                    response: q.response!,
-                    jobDescription: `The candidate is applying for a ${currentSession.experienceLevel} ${currentSession.jobRole} role in the ${currentSession.industry} industry.`,
-                    expressionAnalysis: {
-                        expression: expression.expression,
-                        sentiment: expression.sentiment,
-                        confidence: expression.confidence,
-                    },
-                    voiceAnalysis: {
-                        emotion: voice.emotion,
-                        sentiment: voice.sentiment,
-                        confidence: voice.confidence,
-                    }
-                })
-            });
-
-            const feedbackResults = await Promise.allSettled(feedbackPromises);
-            const feedbackData = feedbackResults.map(res => res.status === 'fulfilled' ? res.value : null);
             
-            setFeedback(feedbackData);
+            // 2. Then, get feedback using analysis results
+            for (let i = 0; i < questionsToProcess.length; i++) {
+                 const q = questionsToProcess[i];
+                 const expression = expressionData[i];
+                 const voice = voiceData[i];
+                 
+                try {
+                    const feedback = await provideInstantFeedback({
+                        question: q.question,
+                        response: q.response!,
+                        jobDescription: `The candidate is applying for a ${currentSession.experienceLevel} ${currentSession.jobRole} role in the ${currentSession.industry} industry.`,
+                        expressionAnalysis: expression || { expression: 'N/A', sentiment: 'Neutral', confidence: 0 },
+                        voiceAnalysis: voice || { emotion: 'N/A', sentiment: 'Neutral', confidence: 0 }
+                    });
+                    updateCurrentSessionWithFeedback(sessionId, q.originalIndex, feedback);
+                } catch (error) {
+                    console.error(`Failed to get feedback for question ${q.originalIndex}`, error);
+                }
+            }
             setIsLoading(false);
         };
 
-        // Delay feedback fetching to allow audio data URIs to be populated
-        if (currentSession && Object.keys(audioDataUris.current).length > 0) {
+        if (currentSession && Object.keys(audioDataUris.current).length >= currentSession.questions.filter(q => q.audioUrl).length) {
             fetchFeedback();
-        } else if (currentSession) {
-             // If audioDataUris is not ready, set a timeout to retry
-            const timeoutId = setTimeout(() => {
-                if (Object.keys(audioDataUris.current).length > 0) {
-                  fetchFeedback();
-                } else {
-                  console.log("Still waiting for audio data URIs...")
-                }
-            }, 1000);
-            return () => clearTimeout(timeoutId);
         }
 
-    }, [currentSession, audioDataUris.current]);
+    }, [currentSession, sessionId, updateCurrentSessionWithFeedback]);
     
     const overallScore = useMemo(() => {
-        if (feedback.length === 0) return 0;
-        const validFeedbacks = feedback.filter(f => f?.overallScore != null);
-        if (validFeedbacks.length === 0) return 0;
-        const total = validFeedbacks.reduce((sum, f) => sum + (f!.overallScore), 0);
-        return Math.round(total / validFeedbacks.length);
-    }, [feedback]);
+        if (!currentSession || !currentSession.overallScore) return 0;
+        return currentSession.overallScore;
+    }, [currentSession]);
 
     const toggleAudio = (src: string, questionIndex: number) => {
         if (audioPlayer && audioPlayer.questionIndex === questionIndex && audioPlayer.isPlaying) {
@@ -222,12 +205,13 @@ export default function ResultsPage() {
         }
     };
     
+    const answeredQuestions = currentSession?.questions.map((q, i) => ({...q, originalIndex: i})).filter(q => q.response) || [];
+    const isStillProcessing = isLoading && answeredQuestions.some(q => !q.feedback);
+
     if (!currentSession) {
-        return <div className="flex items-center justify-center pt-20"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+        return <div className="flex items-center justify-center pt-20"><Loader2 className="h-8 w-8 animate-spin" /> <p className="ml-2">Loading session...</p></div>;
     }
     
-    const answeredQuestions = currentSession.questions.map((q, i) => ({...q, originalIndex: i})).filter(q => q.response);
-
     return (
         <div className="max-w-4xl mx-auto space-y-6 pb-12">
             <Card>
@@ -238,7 +222,7 @@ export default function ResultsPage() {
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-col md:flex-row items-center gap-8">
-                    {isLoading ? <Skeleton className="w-48 h-48 rounded-full" /> : <CircularProgress score={overallScore} />}
+                    {isStillProcessing && !overallScore ? <Skeleton className="w-48 h-48 rounded-full" /> : <CircularProgress score={overallScore} />}
                     <div className="space-y-2 text-center md:text-left">
                         <h3 className="text-2xl font-bold">Great Job!</h3>
                         <p className="text-muted-foreground">
@@ -266,17 +250,17 @@ export default function ResultsPage() {
                 </CardHeader>
                 <CardContent>
                     <Accordion type="single" collapsible className="w-full">
-                        {isLoading && Array.from({ length: answeredQuestions.length || 3 }).map((_, index) => <FeedbackItemSkeleton key={index} />)}
-                        {!isLoading && answeredQuestions.map((q, index) => {
-                             const fb = feedback[index];
-                             const expression = expressionAnalyses[index];
+                        {isStillProcessing && Array.from({ length: answeredQuestions.length }).map((_, index) => <FeedbackItemSkeleton key={index} />)}
+                        
+                        {!isStillProcessing && answeredQuestions.map((q) => {
+                             const fb = q.feedback;
 
                              return (
                                 <AccordionItem key={q.originalIndex} value={`item-${q.originalIndex}`}>
                                     <AccordionTrigger>
                                         <div className="flex items-center justify-between w-full pr-4">
                                             <span className="text-left font-semibold truncate mr-4">Q{q.originalIndex + 1}: {q.question}</span>
-                                            {fb && <span className={`font-bold text-lg px-3 py-1 rounded-full ${fb.overallScore > 75 ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>{fb.overallScore}</span>}
+                                            {fb ? <span className={`font-bold text-lg px-3 py-1 rounded-full ${fb.overallScore > 75 ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>{fb.overallScore}</span> : <Loader2 className="h-5 w-5 animate-spin" />}
                                         </div>
                                     </AccordionTrigger>
                                     <AccordionContent className="space-y-6 pt-4">
@@ -292,8 +276,8 @@ export default function ResultsPage() {
                                             )}
                                         </div>
                                         
-                                        {fb && (
-                                            <div>
+                                        {!fb ? <Skeleton className="h-40 w-full" /> : (
+                                            <>
                                                  <h4 className="font-semibold text-lg mb-2">AI Score Card</h4>
                                                  <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
                                                     <ScoreCard label="Communication" score={fb.communicationScore} icon={MessageSquare} />
@@ -303,44 +287,44 @@ export default function ResultsPage() {
                                                      <ScoreCard label="Vocal Tone" score={fb.vocalToneScore} icon={Volume2} />
                                                     <ScoreCard label="Keywords" score={fb.keywordAccuracyScore} icon={Zap} />
                                                  </div>
-                                            </div>
-                                        )}
 
-                                        <div className="grid md:grid-cols-2 gap-4">
-                                            <Card>
-                                                <CardHeader className="flex-row items-center gap-2 space-y-0 p-4">
-                                                    <CheckCircle className="h-5 w-5 text-green-500" />
-                                                    <h4 className="font-semibold">Strengths</h4>
-                                                </CardHeader>
-                                                <CardContent className="p-4 pt-0">
-                                                    <ul className="list-disc pl-5 space-y-1 text-sm">
-                                                        {fb?.strengths.map((s, i) => <li key={i}>{s}</li>)}
-                                                    </ul>
-                                                </CardContent>
-                                            </Card>
-                                             <Card>
-                                                <CardHeader className="flex-row items-center gap-2 space-y-0 p-4">
-                                                    <XCircle className="h-5 w-5 text-destructive" />
-                                                    <h4 className="font-semibold">Areas for Improvement</h4>
-                                                </CardHeader>
-                                                <CardContent className="p-4 pt-0">
-                                                    <ul className="list-disc pl-5 space-y-1 text-sm">
-                                                         {fb?.weaknesses.map((w, i) => <li key={i}>{w}</li>)}
-                                                    </ul>
-                                                </CardContent>
-                                            </Card>
-                                        </div>
-                                         <Card className="bg-primary/5">
-                                            <CardHeader className="flex-row items-center gap-2 space-y-0 p-4">
-                                                <Star className="h-5 w-5 text-yellow-500" />
-                                                <h4 className="font-semibold">AI Recommended Answer</h4>
-                                            </CardHeader>
-                                            <CardContent className="p-4 pt-0">
-                                                <p className="text-sm italic text-muted-foreground">
-                                                    {fb?.recommendations}
-                                                </p>
-                                            </CardContent>
-                                        </Card>
+                                                <div className="grid md:grid-cols-2 gap-4">
+                                                    <Card>
+                                                        <CardHeader className="flex-row items-center gap-2 space-y-0 p-4">
+                                                            <CheckCircle className="h-5 w-5 text-green-500" />
+                                                            <h4 className="font-semibold">Strengths</h4>
+                                                        </CardHeader>
+                                                        <CardContent className="p-4 pt-0">
+                                                            <ul className="list-disc pl-5 space-y-1 text-sm">
+                                                                {fb?.strengths.map((s, i) => <li key={i}>{s}</li>)}
+                                                            </ul>
+                                                        </CardContent>
+                                                    </Card>
+                                                    <Card>
+                                                        <CardHeader className="flex-row items-center gap-2 space-y-0 p-4">
+                                                            <XCircle className="h-5 w-5 text-destructive" />
+                                                            <h4 className="font-semibold">Areas for Improvement</h4>
+                                                        </CardHeader>
+                                                        <CardContent className="p-4 pt-0">
+                                                            <ul className="list-disc pl-5 space-y-1 text-sm">
+                                                                {fb?.weaknesses.map((w, i) => <li key={i}>{w}</li>)}
+                                                            </ul>
+                                                        </CardContent>
+                                                    </Card>
+                                                </div>
+                                                <Card className="bg-primary/5">
+                                                    <CardHeader className="flex-row items-center gap-2 space-y-0 p-4">
+                                                        <Star className="h-5 w-5 text-yellow-500" />
+                                                        <h4 className="font-semibold">AI Recommended Answer</h4>
+                                                    </CardHeader>
+                                                    <CardContent className="p-4 pt-0">
+                                                        <p className="text-sm italic text-muted-foreground">
+                                                            {fb?.recommendations}
+                                                        </p>
+                                                    </CardContent>
+                                                </Card>
+                                            </>
+                                        )}
                                     </AccordionContent>
                                 </AccordionItem>
                              );

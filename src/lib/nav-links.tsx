@@ -18,7 +18,6 @@ export const primaryNavLinks = [
   { href: '/practice', label: 'Practice', icon: BrainCircuit },
   { href: '/progress', label: 'Progress', icon: BarChart3 },
   { href: '/resources', label: 'Resources', icon: BookOpen },
-  { href: '/profile', label: 'Profile', icon: User },
 ];
 
 export const secondaryNavLinks = [
@@ -28,6 +27,7 @@ export const secondaryNavLinks = [
 
 export const utilityNavLinks = [
   { href: '/pricing', label: 'Upgrade', icon: Zap },
+  { href: '/profile', label: 'Profile', icon: User },
   { href: '/settings', label: 'Settings', icon: Settings },
   { href: '/help', label: 'Help & Support', icon: HelpCircle },
   { href: '/login', label: 'Logout', icon: LogOut },

@@ -55,7 +55,7 @@ function MobileLayout({ children }: { children: React.ReactNode }) {
           </SheetContent>
         </Sheet>
       </header>
-      <main className="flex-1 p-4">{children}</main>
+      <main className="flex-1 p-4 pb-20">{children}</main>
       <BottomNav />
     </div>
   );
@@ -89,7 +89,7 @@ function SidebarNav() {
           {secondaryNavLinks.map((link) => (
             <Link key={link.href} href={link.href}>
               <Button
-                variant={pathname === link.href ? 'secondary' : 'ghost'}
+                variant={pathname.startsWith(link.href) ? 'secondary' : 'ghost'}
                 className="w-full justify-start gap-2"
               >
                 <link.icon className="w-4 h-4" />
@@ -104,7 +104,7 @@ function SidebarNav() {
           {utilityNavLinks.map((link) => (
              <Link key={link.href} href={link.href}>
              <Button
-               variant='ghost'
+               variant={pathname.startsWith(link.href) ? 'secondary' : 'ghost'}
                className="w-full justify-start gap-2"
              >
                <link.icon className="w-4 h-4" />
@@ -113,18 +113,20 @@ function SidebarNav() {
            </Link>
           ))}
         </nav>
-        <div className="border-t pt-4">
-          <div className="flex items-center gap-3">
-            <Avatar>
-              <AvatarImage src={user?.avatarUrl} alt={user?.name} />
-              <AvatarFallback>{user?.name?.[0]}</AvatarFallback>
-            </Avatar>
-            <div className="flex flex-col">
-              <span className="font-semibold text-sm">{user?.name}</span>
-              <span className="text-xs text-muted-foreground">{user?.email}</span>
+        <Link href="/profile">
+          <div className="border-t pt-4 group">
+            <div className="flex items-center gap-3 p-2 rounded-lg group-hover:bg-secondary">
+              <Avatar>
+                <AvatarImage src={user?.avatarUrl} alt={user?.name} />
+                <AvatarFallback>{user?.name?.[0]}</AvatarFallback>
+              </Avatar>
+              <div className="flex flex-col">
+                <span className="font-semibold text-sm">{user?.name}</span>
+                <span className="text-xs text-muted-foreground">{user?.email}</span>
+              </div>
             </div>
           </div>
-        </div>
+        </Link>
       </div>
     </>
   );
@@ -134,7 +136,7 @@ function BottomNav() {
   const pathname = usePathname();
   return (
     <nav className="fixed bottom-0 left-0 right-0 border-t bg-background flex justify-around z-10">
-      {primaryNavLinks.map((link) => (
+      {[...primaryNavLinks, ...secondaryNavLinks].slice(0,5).map((link) => (
         <Link
           key={link.href}
           href={link.href}
@@ -144,7 +146,7 @@ function BottomNav() {
           )}
         >
           <link.icon className="w-6 h-6 mb-1" />
-          <span className="text-xs">{link.label}</span>
+          <span className="text-xs text-center">{link.label}</span>
         </Link>
       ))}
     </nav>
