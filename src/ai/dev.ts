@@ -1,1 +1,5 @@
-// Flows will be imported for their side effects in this file.
+import { config } from 'dotenv';
+config();
+
+import '@/ai/flows/provide-instant-feedback-on-responses.ts';
+import '@/ai/flows/generate-realistic-interview-questions.ts';
