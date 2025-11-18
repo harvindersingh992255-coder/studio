@@ -5,11 +5,12 @@ import { useParams, useRouter } from 'next/navigation';
 import { useAppContext } from '@/lib/context/AppContext';
 import { provideInstantFeedback } from '@/ai/flows/provide-instant-feedback-on-responses';
 import { analyzeExpressionsFromImage } from '@/ai/flows/analyze-expressions-from-image';
-import type { FeedbackOutput, ExpressionAnalysisOutput } from '@/lib/types';
+import { analyzeVoiceEmotion } from '@/ai/flows/analyze-voice-emotion';
+import type { FeedbackOutput, ExpressionAnalysisOutput, VoiceAnalysisOutput } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { CheckCircle, XCircle, Star, BrainCircuit, Loader2, Play, Pause, RefreshCw, Share2, Smile, Meh, Frown, MessageSquare, Zap, Mic, Wind, Award } from 'lucide-react';
+import { CheckCircle, XCircle, Star, BrainCircuit, Loader2, Play, Pause, RefreshCw, Share2, Smile, Meh, Frown, MessageSquare, Zap, Mic, Wind, Award, Volume2 } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import Image from 'next/image';
@@ -77,8 +78,11 @@ export default function ResultsPage() {
     const { currentSession, setCurrentSessionById } = useAppContext();
     const [feedback, setFeedback] = useState<(FeedbackOutput | null)[]>([]);
     const [expressionAnalyses, setExpressionAnalyses] = useState<(ExpressionAnalysisOutput | null)[]>([]);
+    const [voiceAnalyses, setVoiceAnalyses] = useState<(VoiceAnalysisOutput | null)[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [audioPlayer, setAudioPlayer] = useState<{ player: HTMLAudioElement; isPlaying: boolean; questionIndex: number } | null>(null);
+    
+    const audioDataUris = useRef<Record<number, string>>({});
 
     useEffect(() => {
         if (params.id && typeof params.id === 'string') {
@@ -87,24 +91,71 @@ export default function ResultsPage() {
     }, [params.id, setCurrentSessionById]);
 
     useEffect(() => {
+      const getAudioDataUris = async () => {
+        if (!currentSession) return;
+        
+        const answeredQuestions = currentSession.questions.filter(q => q.audioUrl);
+        const urls: Record<number, string> = {};
+
+        for(let i = 0; i < answeredQuestions.length; i++) {
+          const q = answeredQuestions[i];
+          const originalIndex = currentSession.questions.findIndex(origQ => origQ.question === q.question);
+          if(q.audioUrl) {
+              try {
+                const response = await fetch(q.audioUrl);
+                const blob = await response.blob();
+                const reader = new FileReader();
+                const dataUrl = await new Promise<string>((resolve) => {
+                    reader.onload = () => resolve(reader.result as string);
+                    reader.readAsDataURL(blob);
+                });
+                urls[originalIndex] = dataUrl;
+              } catch (e) {
+                console.error("Could not fetch audio blob", e)
+              }
+          }
+        }
+        audioDataUris.current = urls;
+      };
+
+      getAudioDataUris();
+    }, [currentSession]);
+
+
+    useEffect(() => {
         const fetchFeedback = async () => {
             if (!currentSession) return;
             setIsLoading(true);
 
-            const answeredQuestions = currentSession.questions.filter(q => q.response && q.frameDataUrl);
+            const answeredQuestions = currentSession.questions.filter(q => q.response && q.frameDataUrl && q.audioUrl);
 
-            // 1. Analyze expressions first
+            // 1. Analyze expressions and voice in parallel
             const expressionPromises = answeredQuestions.map(q =>
                 analyzeExpressionsFromImage({ photoDataUri: q.frameDataUrl! })
             );
-            const expressionResults = await Promise.allSettled(expressionPromises);
+
+            const voicePromises = answeredQuestions.map((q, idx) => {
+               const originalIndex = currentSession.questions.findIndex(origQ => origQ.question === q.question);
+               const audioDataUri = audioDataUris.current[originalIndex];
+               return audioDataUri ? analyzeVoiceEmotion({ audioDataUri }) : Promise.resolve(null);
+            });
+            
+            const [expressionResults, voiceResults] = await Promise.all([
+                Promise.allSettled(expressionPromises),
+                Promise.allSettled(voicePromises)
+            ]);
+
             const expressionData = expressionResults.map(res => res.status === 'fulfilled' ? res.value : null);
             setExpressionAnalyses(expressionData);
+            
+            const voiceData = voiceResults.map(res => res.status === 'fulfilled' ? res.value : null);
+            setVoiceAnalyses(voiceData);
 
-            // 2. Then, get feedback using expression analysis results
+            // 2. Then, get feedback using analysis results
             const feedbackPromises = answeredQuestions.map((q, index) => {
                 const expression = expressionData[index];
-                if (!expression) return Promise.resolve(null);
+                const voice = voiceData[index];
+                if (!expression || !voice) return Promise.resolve(null);
                 
                 return provideInstantFeedback({
                     question: q.question,
@@ -114,6 +165,11 @@ export default function ResultsPage() {
                         expression: expression.expression,
                         sentiment: expression.sentiment,
                         confidence: expression.confidence,
+                    },
+                    voiceAnalysis: {
+                        emotion: voice.emotion,
+                        sentiment: voice.sentiment,
+                        confidence: voice.confidence,
                     }
                 })
             });
@@ -125,15 +181,29 @@ export default function ResultsPage() {
             setIsLoading(false);
         };
 
-        if (currentSession) {
+        // Delay feedback fetching to allow audio data URIs to be populated
+        if (currentSession && Object.keys(audioDataUris.current).length > 0) {
             fetchFeedback();
+        } else if (currentSession) {
+             // If audioDataUris is not ready, set a timeout to retry
+            const timeoutId = setTimeout(() => {
+                if (Object.keys(audioDataUris.current).length > 0) {
+                  fetchFeedback();
+                } else {
+                  console.log("Still waiting for audio data URIs...")
+                }
+            }, 1000);
+            return () => clearTimeout(timeoutId);
         }
-    }, [currentSession]);
+
+    }, [currentSession, audioDataUris.current]);
     
     const overallScore = useMemo(() => {
         if (feedback.length === 0) return 0;
-        const total = feedback.reduce((sum, f) => sum + (f?.overallScore || 0), 0);
-        return Math.round(total / feedback.length);
+        const validFeedbacks = feedback.filter(f => f?.overallScore != null);
+        if (validFeedbacks.length === 0) return 0;
+        const total = validFeedbacks.reduce((sum, f) => sum + (f!.overallScore), 0);
+        return Math.round(total / validFeedbacks.length);
     }, [feedback]);
 
     const toggleAudio = (src: string, questionIndex: number) => {
@@ -225,11 +295,12 @@ export default function ResultsPage() {
                                         {fb && (
                                             <div>
                                                  <h4 className="font-semibold text-lg mb-2">AI Score Card</h4>
-                                                 <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+                                                 <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
                                                     <ScoreCard label="Communication" score={fb.communicationScore} icon={MessageSquare} />
                                                     <ScoreCard label="Confidence" score={fb.confidenceScore} icon={Award} />
                                                     <ScoreCard label="Fluency" score={fb.fluencyScore} icon={Wind} />
                                                     <ScoreCard label="Body Language" score={fb.bodyLanguageScore} icon={Smile} />
+                                                     <ScoreCard label="Vocal Tone" score={fb.vocalToneScore} icon={Volume2} />
                                                     <ScoreCard label="Keywords" score={fb.keywordAccuracyScore} icon={Zap} />
                                                  </div>
                                             </div>

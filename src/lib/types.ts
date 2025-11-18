@@ -1,5 +1,6 @@
 import type { FeedbackOutput as AIFeedback } from "@/ai/flows/provide-instant-feedback-on-responses";
 import type { ExpressionAnalysisOutput as AIExpressionAnalysis } from "@/ai/flows/analyze-expressions-from-image";
+import type { VoiceAnalysisOutput as AIVoiceAnalysis } from "@/ai/flows/analyze-voice-emotion";
 
 export type User = {
   name: string;
@@ -14,6 +15,7 @@ export type User = {
 
 export type FeedbackOutput = AIFeedback;
 export type ExpressionAnalysisOutput = AIExpressionAnalysis;
+export type VoiceAnalysisOutput = AIVoiceAnalysis;
 
 export type InterviewQuestion = {
   question: string;

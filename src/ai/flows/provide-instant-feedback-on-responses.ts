@@ -22,7 +22,12 @@ const FeedbackInputSchema = z.object({
       expression: z.string(),
       sentiment: z.string(),
       confidence: z.number(),
-  }).describe('An analysis of the user\'s facial expression during the response.')
+  }).describe('An analysis of the user\'s facial expression during the response.'),
+  voiceAnalysis: z.object({
+      emotion: z.string(),
+      sentiment: z.string(),
+      confidence: z.number(),
+  }).describe('An analysis of the user\'s vocal emotion during the response.')
 });
 
 export type FeedbackInput = z.infer<typeof FeedbackInputSchema>;
@@ -30,9 +35,10 @@ export type FeedbackInput = z.infer<typeof FeedbackInputSchema>;
 const FeedbackOutputSchema = z.object({
   overallScore: z.number().describe('A numerical score (0-100) representing the overall quality of the response.'),
   communicationScore: z.number().describe('A score (0-100) for clarity, structure, and conciseness.'),
-  confidenceScore: z.number().describe('A score (0-100) based on the tone and conviction of the response.'),
+  confidenceScore: z.number().describe('A score (0-100) based on the language and tone of the response. A confident vocal tone should score higher.'),
   fluencyScore: z.number().describe('A score (0-100) for the smoothness and flow of speech, noting filler words or long pauses.'),
   bodyLanguageScore: z.number().describe('A score (0-100) based on the provided facial expression analysis. A positive expression should score higher.'),
+  vocalToneScore: z.number().describe('A score (0-100) based on the provided vocal emotion analysis. A positive or confident tone should score higher.'),
   keywordAccuracyScore: z.number().describe('A score (0-100) based on how well the response uses relevant keywords from the job description.'),
   strengths: z.array(z.string()).describe('Specific strengths of the response.'),
   weaknesses: z.array(z.string()).describe('Specific areas for improvement in the response.'),
@@ -51,16 +57,17 @@ const feedbackPrompt = ai.definePrompt({
   output: {schema: FeedbackOutputSchema},
   prompt: `You are an AI-powered interview coach providing feedback on a candidate's response to an interview question.
 
-  Evaluate the response based on the job description and expression analysis provided.
+  Evaluate the response based on the job description, expression analysis, and voice analysis provided.
 
-  You must provide scores from 0-100 for each of the following five categories:
+  You must provide scores from 0-100 for each of the following six categories:
   - Communication: Clarity, structure (like STAR method), and conciseness.
   - Confidence: Assessed from the language used. Is it assertive or hesitant?
   - Fluency: Smoothness of speech. Penalize for implied filler words or rambling.
   - Body Language: Use the provided facial expression analysis. A 'Positive' sentiment should have a high score (80-100), 'Neutral' a medium score (60-80), and 'Negative' a lower score (below 60). The expression was '{{expressionAnalysis.expression}}' with a '{{expressionAnalysis.sentiment}}' sentiment.
+  - Vocal Tone: Use the provided vocal emotion analysis. A 'Positive' or 'Confident' sentiment should score high (80-100), 'Neutral' a medium score (60-80), and 'Negative' or 'Nervous' a lower score (below 60). The detected emotion was '{{voiceAnalysis.emotion}}'.
   - Keyword Accuracy: Did the response incorporate skills and terms from the job description?
 
-  Calculate an 'overallScore' which is the average of the five category scores.
+  Calculate an 'overallScore' which is the average of the six category scores.
 
   Also provide:
   - strengths: 2-3 bullet points on what the user did well.
