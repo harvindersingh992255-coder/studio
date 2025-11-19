@@ -134,9 +134,11 @@ function SidebarNav() {
 
 function BottomNav() {
   const pathname = usePathname();
+  const mobileNavLinks = [...primaryNavLinks, ...secondaryNavLinks].slice(0, 5);
+  
   return (
     <nav className="fixed bottom-0 left-0 right-0 border-t bg-card flex justify-around z-10">
-      {[...primaryNavLinks, ...secondaryNavLinks].slice(0,5).map((link) => (
+      {mobileNavLinks.map((link) => (
         <Link
           key={link.href}
           href={link.href}
