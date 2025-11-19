@@ -48,28 +48,6 @@ export async function generateInterviewQuestions(
   `,
   });
 
-  const generateInterviewQuestionsFlow = ai.defineFlow(
-    {
-      name: 'generateInterviewQuestionsFlow',
-      inputSchema: GenerateInterviewQuestionsInputSchema,
-      outputSchema: GenerateInterviewQuestionsOutputSchema,
-      // Add retry logic to handle rate limiting
-      model: googleAI.model('gemini-2.5-flash', {
-        retry: {
-          maxAttempts: 3, // Try up to 3 times
-          backoff: {
-            // Wait 2s, then 4s
-            initial: 2000,
-            factor: 2,
-          }
-        }
-      })
-    },
-    async (flowInput) => {
-      const {output} = await interviewQuestionsPrompt(flowInput);
-      return output!;
-    }
-  );
-
-  return generateInterviewQuestionsFlow(input);
+  const {output} = await interviewQuestionsPrompt(input);
+  return output!;
 }
