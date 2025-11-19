@@ -26,41 +26,42 @@ export const useSpeechRecognition = () => {
   const [error, setError] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const [hasSupport, setHasSupport] = useState(false);
-  const finalTranscriptRef = useRef('');
-
+  
   useEffect(() => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechRecognition) {
       setHasSupport(true);
-      recognitionRef.current = new SpeechRecognition();
-      const recognition = recognitionRef.current;
+      const recognition = new SpeechRecognition();
       recognition.continuous = true;
       recognition.interimResults = true;
       recognition.lang = 'en-US';
 
       recognition.onresult = (event) => {
+        let finalTranscript = '';
         let interimTranscript = '';
-        for (let i = event.resultIndex; i < event.results.length; ++i) {
-          const currentTranscript = event.results[i][0].transcript;
-          if (event.results[i].isFinal) {
-            finalTranscriptRef.current += currentTranscript + ' ';
-          } else {
-            interimTranscript += currentTranscript;
-          }
+
+        for (let i = 0; i < event.results.length; i++) {
+            const transcriptPart = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+                finalTranscript += transcriptPart;
+            } else {
+                interimTranscript += transcriptPart;
+            }
         }
-        setTranscript(finalTranscriptRef.current + interimTranscript);
+        setTranscript(finalTranscript + interimTranscript);
       };
 
       recognition.onerror = (event) => {
-        if (event.error !== 'no-speech') {
+        if (event.error !== 'no-speech' && event.error !== 'aborted') {
           setError(`Speech recognition error: ${event.error}`);
         }
       };
 
       recognition.onend = () => {
         setIsListening(false);
-        finalTranscriptRef.current = '';
       };
+
+      recognitionRef.current = recognition;
     } else {
        setHasSupport(false);
        setError("Speech recognition not supported in this browser.");
@@ -76,17 +77,25 @@ export const useSpeechRecognition = () => {
   const startListening = useCallback(() => {
     if (recognitionRef.current && !isListening) {
       setTranscript('');
-      finalTranscriptRef.current = '';
-      recognitionRef.current.start();
-      setIsListening(true);
-      setError(null);
+      try {
+        recognitionRef.current.start();
+        setIsListening(true);
+        setError(null);
+      } catch (e) {
+        // This can happen if start() is called while it's already starting.
+        console.error("Could not start speech recognition:", e);
+      }
     }
   }, [isListening]);
 
   const stopListening = useCallback(() => {
     if (recognitionRef.current && isListening) {
-      recognitionRef.current.stop();
-      setIsListening(false);
+       try {
+        recognitionRef.current.stop();
+        setIsListening(false);
+       } catch (e) {
+         console.error("Could not stop speech recognition:", e);
+       }
     }
   }, [isListening]);
 
