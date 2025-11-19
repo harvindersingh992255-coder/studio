@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -11,16 +12,16 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-export const GenerateInterviewQuestionsInputSchema = z.object({
+type GenerateInterviewQuestionsInput = z.infer<typeof GenerateInterviewQuestionsInputSchema>;
+const GenerateInterviewQuestionsInputSchema = z.object({
   jobRole: z.string().describe('The job role for which interview questions should be generated.'),
   industry: z.string().describe('The industry for which interview questions should be generated.'),
   experienceLevel: z.string().describe('The experience level of the candidate.'),
   numberOfQuestions: z.number().describe('The number of questions to generate.'),
 });
 
-export type GenerateInterviewQuestionsInput = z.infer<typeof GenerateInterviewQuestionsInputSchema>;
-
-export const GenerateInterviewQuestionsOutputSchema = z.object({
+type GenerateInterviewQuestionsOutput = z.infer<typeof GenerateInterviewQuestionsOutputSchema>;
+const GenerateInterviewQuestionsOutputSchema = z.object({
   questions: z.array(
     z.object({
       question: z.string().describe('The interview question.'),
@@ -28,7 +29,6 @@ export const GenerateInterviewQuestionsOutputSchema = z.object({
   ).describe('An array of interview questions.'),
 });
 
-export type GenerateInterviewQuestionsOutput = z.infer<typeof GenerateInterviewQuestionsOutputSchema>;
 
 export async function generateInterviewQuestions(
   input: GenerateInterviewQuestionsInput
