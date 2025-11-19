@@ -11,7 +11,7 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-const GenerateInterviewQuestionsInputSchema = z.object({
+export const GenerateInterviewQuestionsInputSchema = z.object({
   jobRole: z.string().describe('The job role for which interview questions should be generated.'),
   industry: z.string().describe('The industry for which interview questions should be generated.'),
   experienceLevel: z.string().describe('The experience level of the candidate.'),
@@ -20,7 +20,7 @@ const GenerateInterviewQuestionsInputSchema = z.object({
 
 export type GenerateInterviewQuestionsInput = z.infer<typeof GenerateInterviewQuestionsInputSchema>;
 
-const GenerateInterviewQuestionsOutputSchema = z.object({
+export const GenerateInterviewQuestionsOutputSchema = z.object({
   questions: z.array(
     z.object({
       question: z.string().describe('The interview question.'),
@@ -33,29 +33,18 @@ export type GenerateInterviewQuestionsOutput = z.infer<typeof GenerateInterviewQ
 export async function generateInterviewQuestions(
   input: GenerateInterviewQuestionsInput
 ): Promise<GenerateInterviewQuestionsOutput> {
-  return generateInterviewQuestionsFlow(input);
-}
-
-const interviewQuestionsPrompt = ai.definePrompt({
-  name: 'interviewQuestionsPrompt',
-  input: {schema: GenerateInterviewQuestionsInputSchema},
-  output: {schema: GenerateInterviewQuestionsOutputSchema},
-  prompt: `You are an expert career coach helping candidates prepare for job interviews.
+  const interviewQuestionsPrompt = ai.definePrompt({
+    name: 'interviewQuestionsPrompt',
+    input: {schema: GenerateInterviewQuestionsInputSchema},
+    output: {schema: GenerateInterviewQuestionsOutputSchema},
+    prompt: `You are an expert career coach helping candidates prepare for job interviews.
 
   Generate a list of {{numberOfQuestions}} realistic and challenging interview questions for a candidate applying for the role of {{jobRole}} in the {{industry}} industry.  The candidate has {{experienceLevel}} of experience.
 
   Return the questions as a JSON array.
   `,
-});
+  });
 
-const generateInterviewQuestionsFlow = ai.defineFlow(
-  {
-    name: 'generateInterviewQuestionsFlow',
-    inputSchema: GenerateInterviewQuestionsInputSchema,
-    outputSchema: GenerateInterviewQuestionsOutputSchema,
-  },
-  async input => {
-    const {output} = await interviewQuestionsPrompt(input);
-    return output!;
-  }
-);
+  const {output} = await interviewQuestionsPrompt(input);
+  return output!;
+}

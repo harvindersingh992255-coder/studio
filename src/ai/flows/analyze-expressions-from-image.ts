@@ -10,7 +10,7 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-export const ExpressionAnalysisInputSchema = z.object({
+const ExpressionAnalysisInputSchema = z.object({
   photoDataUri: z
     .string()
     .describe(
@@ -21,7 +21,7 @@ export type ExpressionAnalysisInput = z.infer<
   typeof ExpressionAnalysisInputSchema
 >;
 
-export const ExpressionAnalysisOutputSchema = z.object({
+const ExpressionAnalysisOutputSchema = z.object({
   expression: z
     .string()
     .describe(
@@ -41,28 +41,28 @@ export type ExpressionAnalysisOutput = z.infer<
 export async function analyzeExpressionsFromImage(
   input: ExpressionAnalysisInput
 ): Promise<ExpressionAnalysisOutput> {
-  return analyzeExpressionsFlow(input);
-}
-
-const expressionAnalysisPrompt = ai.definePrompt({
-  name: 'expressionAnalysisPrompt',
-  input: {schema: ExpressionAnalysisInputSchema},
-  output: {schema: ExpressionAnalysisOutputSchema},
-  prompt: `You are an expert in analyzing human facial expressions. Analyze the provided image and identify the dominant facial expression.
+  const expressionAnalysisPrompt = ai.definePrompt({
+    name: 'expressionAnalysisPrompt',
+    input: {schema: ExpressionAnalysisInputSchema},
+    output: {schema: ExpressionAnalysisOutputSchema},
+    prompt: `You are an expert in analyzing human facial expressions. Analyze the provided image and identify the dominant facial expression.
 
 Determine the overall sentiment (Positive, Negative, or Neutral) based on the expression.
 
 Photo: {{media url=photoDataUri}}`,
-});
+  });
 
-const analyzeExpressionsFlow = ai.defineFlow(
-  {
-    name: 'analyzeExpressionsFlow',
-    inputSchema: ExpressionAnalysisInputSchema,
-    outputSchema: ExpressionAnalysisOutputSchema,
-  },
-  async input => {
-    const {output} = await expressionAnalysisPrompt(input);
-    return output!;
-  }
-);
+  const analyzeExpressionsFlow = ai.defineFlow(
+    {
+      name: 'analyzeExpressionsFlow',
+      inputSchema: ExpressionAnalysisInputSchema,
+      outputSchema: ExpressionAnalysisOutputSchema,
+    },
+    async (flowInput) => {
+      const {output} = await expressionAnalysisPrompt(flowInput);
+      return output!;
+    }
+  );
+
+  return analyzeExpressionsFlow(input);
+}

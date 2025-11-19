@@ -30,17 +30,16 @@ export type GenerateConfidenceBoosterOutput = z.infer<
 export async function generateConfidenceBooster(
   input: GenerateConfidenceBoosterInput
 ): Promise<GenerateConfidenceBoosterOutput> {
-  const {output} = await confidenceBoosterPrompt(input);
-  return output!;
-}
-
-const confidenceBoosterPrompt = ai.definePrompt({
-  name: 'confidenceBoosterPrompt',
-  input: {schema: GenerateConfidenceBoosterInputSchema},
-  output: {schema: GenerateConfidenceBoosterOutputSchema},
-  prompt: `You are an encouraging and friendly AI career coach.
+  const confidenceBoosterPrompt = ai.definePrompt({
+    name: 'confidenceBoosterPrompt',
+    input: {schema: GenerateConfidenceBoosterInputSchema},
+    output: {schema: GenerateConfidenceBoosterOutputSchema},
+    prompt: `You are an encouraging and friendly AI career coach.
 
 Generate a short, personalized, and confidence-boosting message (2-3 sentences) for a user named {{name}} who is about to practice for a {{jobRole}} interview.
 
 Be positive, uplifting, and focus on their potential.`,
-});
+  });
+  const {output} = await confidenceBoosterPrompt(input);
+  return output!;
+}

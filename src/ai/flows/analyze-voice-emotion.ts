@@ -10,7 +10,7 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-export const VoiceAnalysisInputSchema = z.object({
+const VoiceAnalysisInputSchema = z.object({
   audioDataUri: z
     .string()
     .describe(
@@ -21,7 +21,7 @@ export type VoiceAnalysisInput = z.infer<
   typeof VoiceAnalysisInputSchema
 >;
 
-export const VoiceAnalysisOutputSchema = z.object({
+const VoiceAnalysisOutputSchema = z.object({
   emotion: z
     .string()
     .describe(
@@ -41,32 +41,32 @@ export type VoiceAnalysisOutput = z.infer<
 export async function analyzeVoiceEmotion(
   input: VoiceAnalysisInput
 ): Promise<VoiceAnalysisOutput> {
-  return analyzeVoiceFlow(input);
-}
-
-const voiceAnalysisPrompt = ai.definePrompt({
-  name: 'voiceAnalysisPrompt',
-  input: {schema: VoiceAnalysisInputSchema},
-  output: {schema: VoiceAnalysisOutputSchema},
-  prompt: `You are an expert in analyzing human vocal patterns and emotions. Analyze the provided audio and identify the dominant emotion in the speaker's voice.
+  const voiceAnalysisPrompt = ai.definePrompt({
+    name: 'voiceAnalysisPrompt',
+    input: {schema: VoiceAnalysisInputSchema},
+    output: {schema: VoiceAnalysisOutputSchema},
+    prompt: `You are an expert in analyzing human vocal patterns and emotions. Analyze the provided audio and identify the dominant emotion in the speaker's voice.
 
 Focus on tone, pitch, pace, and volume to make your determination.
 
 Determine the overall sentiment (Positive, Negative, or Neutral) based on the vocal emotion.
 
 Audio: {{media url=audioDataUri}}`,
-});
+  });
 
-const analyzeVoiceFlow = ai.defineFlow(
-  {
-    name: 'analyzeVoiceFlow',
-    inputSchema: VoiceAnalysisInputSchema,
-    outputSchema: VoiceAnalysisOutputSchema,
-  },
-  async input => {
-    // In a real application, you might use a more specialized speech-to-text or voice analysis model.
-    // For this mock, we are using a powerful general model to simulate this.
-    const {output} = await voiceAnalysisPrompt(input);
-    return output!;
-  }
-);
+  const analyzeVoiceFlow = ai.defineFlow(
+    {
+      name: 'analyzeVoiceFlow',
+      inputSchema: VoiceAnalysisInputSchema,
+      outputSchema: VoiceAnalysisOutputSchema,
+    },
+    async (flowInput) => {
+      // In a real application, you might use a more specialized speech-to-text or voice analysis model.
+      // For this mock, we are using a powerful general model to simulate this.
+      const {output} = await voiceAnalysisPrompt(flowInput);
+      return output!;
+    }
+  );
+
+  return analyzeVoiceFlow(input);
+}

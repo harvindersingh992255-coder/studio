@@ -48,14 +48,11 @@ const FeedbackOutputSchema = z.object({
 export type FeedbackOutput = z.infer<typeof FeedbackOutputSchema>;
 
 export async function provideInstantFeedback(input: FeedbackInput): Promise<FeedbackOutput> {
-  return provideInstantFeedbackFlow(input);
-}
-
-const feedbackPrompt = ai.definePrompt({
-  name: 'feedbackPrompt',
-  input: {schema: FeedbackInputSchema},
-  output: {schema: FeedbackOutputSchema},
-  prompt: `You are an AI-powered interview coach providing feedback on a candidate's response to an interview question.
+  const feedbackPrompt = ai.definePrompt({
+    name: 'feedbackPrompt',
+    input: {schema: FeedbackInputSchema},
+    output: {schema: FeedbackOutputSchema},
+    prompt: `You are an AI-powered interview coach providing feedback on a candidate's response to an interview question.
 
   Evaluate the response based on the job description, expression analysis, and voice analysis provided.
 
@@ -78,16 +75,19 @@ const feedbackPrompt = ai.definePrompt({
   Question: {{{question}}}
   Response: {{{response}}}
   `,
-});
+  });
 
-const provideInstantFeedbackFlow = ai.defineFlow(
-  {
-    name: 'provideInstantFeedbackFlow',
-    inputSchema: FeedbackInputSchema,
-    outputSchema: FeedbackOutputSchema,
-  },
-  async input => {
-    const {output} = await feedbackPrompt(input);
-    return output!;
-  }
-);
+  const provideInstantFeedbackFlow = ai.defineFlow(
+    {
+      name: 'provideInstantFeedbackFlow',
+      inputSchema: FeedbackInputSchema,
+      outputSchema: FeedbackOutputSchema,
+    },
+    async (flowInput) => {
+      const {output} = await feedbackPrompt(flowInput);
+      return output!;
+    }
+  );
+  
+  return provideInstantFeedbackFlow(input);
+}

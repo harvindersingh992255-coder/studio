@@ -10,7 +10,7 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-export const GetAnswerStructureInputSchema = z.object({
+const GetAnswerStructureInputSchema = z.object({
   question: z.string().describe('The interview question.'),
   jobRole: z.string().describe('The job role the user is practicing for.'),
   experienceLevel: z.string().describe('The experience level of the user.'),
@@ -19,7 +19,7 @@ export type GetAnswerStructureInput = z.infer<
   typeof GetAnswerStructureInputSchema
 >;
 
-export const GetAnswerStructureOutputSchema = z.object({
+const GetAnswerStructureOutputSchema = z.object({
   suggestedMethod: z
     .string()
     .describe(
