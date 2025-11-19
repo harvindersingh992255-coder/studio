@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 
@@ -26,6 +26,7 @@ export const useSpeechRecognition = () => {
   const [error, setError] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const [hasSupport, setHasSupport] = useState(false);
+  const finalTranscriptRef = useRef('');
 
   useEffect(() => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -38,11 +39,16 @@ export const useSpeechRecognition = () => {
       recognition.lang = 'en-US';
 
       recognition.onresult = (event) => {
-        let finalTranscript = '';
-        for (let i = 0; i < event.results.length; ++i) {
-           finalTranscript += event.results[i][0].transcript;
+        let interimTranscript = '';
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          const currentTranscript = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalTranscriptRef.current += currentTranscript + ' ';
+          } else {
+            interimTranscript += currentTranscript;
+          }
         }
-        setTranscript(finalTranscript);
+        setTranscript(finalTranscriptRef.current + interimTranscript);
       };
 
       recognition.onerror = (event) => {
@@ -53,6 +59,7 @@ export const useSpeechRecognition = () => {
 
       recognition.onend = () => {
         setIsListening(false);
+        finalTranscriptRef.current = '';
       };
     } else {
        setHasSupport(false);
@@ -69,6 +76,7 @@ export const useSpeechRecognition = () => {
   const startListening = useCallback(() => {
     if (recognitionRef.current && !isListening) {
       setTranscript('');
+      finalTranscriptRef.current = '';
       recognitionRef.current.start();
       setIsListening(true);
       setError(null);
