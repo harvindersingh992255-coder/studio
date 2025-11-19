@@ -27,6 +27,7 @@ import { useAppContext } from '@/lib/context/AppContext';
 import { generateConfidenceBooster } from '@/ai/flows/generate-confidence-booster';
 import { useEffect, useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useDebounce } from '@/hooks/use-debounce';
 
 const industries = ['Technology', 'Healthcare', 'Finance', 'Education', 'Marketing'];
 const interviewTypes = ['Behavioral', 'Technical', 'General', 'Situational'];
@@ -59,8 +60,11 @@ const ConfidenceBooster = ({ jobRole, userName }: { jobRole: string, userName: s
                 setIsLoading(false);
             }
         };
+        
+        if (jobRole) {
+          fetchBooster();
+        }
 
-        fetchBooster();
     }, [jobRole, userName]);
 
     if (!jobRole) return null;
@@ -112,6 +116,7 @@ export default function PracticePage() {
   
   const numQuestions = watch('numberOfQuestions');
   const jobRole = watch('jobRole');
+  const debouncedJobRole = useDebounce(jobRole, 500);
 
   return (
     <div className="flex justify-center items-start pt-8">
@@ -128,7 +133,7 @@ export default function PracticePage() {
           </CardHeader>
           <CardContent className="space-y-6">
             
-            {user && <ConfidenceBooster jobRole={jobRole} userName={user.name.split(' ')[0]} />}
+            {user && <ConfidenceBooster jobRole={debouncedJobRole} userName={user.name.split(' ')[0]} />}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
