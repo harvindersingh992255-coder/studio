@@ -47,6 +47,7 @@ const ConfidenceBooster = ({ jobRole, userName }: { jobRole: string, userName: s
 
     useEffect(() => {
         const fetchBooster = async () => {
+            if (!jobRole || !userName) return;
             setIsLoading(true);
             try {
                 const result = await generateConfidenceBooster({ jobRole, name: userName });
@@ -59,10 +60,10 @@ const ConfidenceBooster = ({ jobRole, userName }: { jobRole: string, userName: s
             }
         };
 
-        if (jobRole && userName) {
-            fetchBooster();
-        }
+        fetchBooster();
     }, [jobRole, userName]);
+
+    if (!jobRole) return null;
 
     return (
         <Card className="bg-accent/30 border-accent">
@@ -127,7 +128,7 @@ export default function PracticePage() {
           </CardHeader>
           <CardContent className="space-y-6">
             
-            {user && jobRole && <ConfidenceBooster jobRole={jobRole} userName={user.name.split(' ')[0]} />}
+            {user && <ConfidenceBooster jobRole={jobRole} userName={user.name.split(' ')[0]} />}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
