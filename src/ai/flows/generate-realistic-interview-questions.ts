@@ -11,16 +11,17 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import {googleAI} from '@genkit-ai/google-genai';
 
-type GenerateInterviewQuestionsInput = z.infer<typeof GenerateInterviewQuestionsInputSchema>;
 const GenerateInterviewQuestionsInputSchema = z.object({
   jobRole: z.string().describe('The job role for which interview questions should be generated.'),
   industry: z.string().describe('The industry for which interview questions should be generated.'),
   experienceLevel: z.string().describe('The experience level of the candidate.'),
   numberOfQuestions: z.number().describe('The number of questions to generate.'),
 });
+export type GenerateInterviewQuestionsInput = z.infer<typeof GenerateInterviewQuestionsInputSchema>;
 
-type GenerateInterviewQuestionsOutput = z.infer<typeof GenerateInterviewQuestionsOutputSchema>;
+
 const GenerateInterviewQuestionsOutputSchema = z.object({
   questions: z.array(
     z.object({
@@ -28,11 +29,13 @@ const GenerateInterviewQuestionsOutputSchema = z.object({
     })
   ).describe('An array of interview questions.'),
 });
+export type GenerateInterviewQuestionsOutput = z.infer<typeof GenerateInterviewQuestionsOutputSchema>;
 
 
 export async function generateInterviewQuestions(
   input: GenerateInterviewQuestionsInput
 ): Promise<GenerateInterviewQuestionsOutput> {
+  
   const interviewQuestionsPrompt = ai.definePrompt({
     name: 'interviewQuestionsPrompt',
     input: {schema: GenerateInterviewQuestionsInputSchema},
@@ -45,6 +48,28 @@ export async function generateInterviewQuestions(
   `,
   });
 
-  const {output} = await interviewQuestionsPrompt(input);
-  return output!;
+  const generateInterviewQuestionsFlow = ai.defineFlow(
+    {
+      name: 'generateInterviewQuestionsFlow',
+      inputSchema: GenerateInterviewQuestionsInputSchema,
+      outputSchema: GenerateInterviewQuestionsOutputSchema,
+      // Add retry logic to handle rate limiting
+      model: googleAI.model('gemini-2.5-flash', {
+        retry: {
+          maxAttempts: 3, // Try up to 3 times
+          backoff: {
+            // Wait 2s, then 4s
+            initial: 2000,
+            factor: 2,
+          }
+        }
+      })
+    },
+    async (flowInput) => {
+      const {output} = await interviewQuestionsPrompt(flowInput);
+      return output!;
+    }
+  );
+
+  return generateInterviewQuestionsFlow(input);
 }
