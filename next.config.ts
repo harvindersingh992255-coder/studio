@@ -33,11 +33,17 @@ const nextConfig: NextConfig = {
   },
 };
 
-const pwaConfig = withPWA({
+const pwaConfig = {
   dest: 'public',
   register: true,
   skipWaiting: true,
-  disable: process.env.NODE_ENV === 'development',
-});
+};
 
-export default pwaConfig(nextConfig);
+let config = nextConfig;
+
+if (process.env.NODE_ENV === 'production') {
+  config = withPWA(pwaConfig)(config);
+}
+
+
+export default config;
