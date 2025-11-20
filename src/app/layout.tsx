@@ -7,6 +7,7 @@ import { AppLayout } from '@/components/AppLayout';
 export const metadata: Metadata = {
   title: 'AI Interview: Mock Interviews',
   description: 'AI-powered mock interviews to build your confidence.',
+  manifest: '/manifest.json',
 };
 
 export default function RootLayout({
