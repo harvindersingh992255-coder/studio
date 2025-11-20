@@ -17,8 +17,8 @@ export default {
     },
     extend: {
       fontFamily: {
-        body: ['Inter', 'sans-serif'],
-        headline: ['Inter', 'sans-serif'],
+        body: ['Geist Mono', 'sans-serif'],
+        headline: ['Geist Mono', 'sans-serif'],
       },
       colors: {
         border: "hsl(var(--border))",
